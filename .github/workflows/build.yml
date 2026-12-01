@@ -1,11 +1,13 @@
 # Tests every push and pull request. A tag "v<version>" (the version in
-# app/pubspec.yaml) also builds Windows, macOS, Android, Linux, and the Linux
-# core, and publishes them as a GitHub release, each file twice: under a
-# fixed name, which the README's releases/latest/download links fetch, and
-# with the version in its name (Arman-VPN-1.2.3-Android-arm64-v8a.apk),
-# which older installed apps use during the update manifest transition. "Run workflow" builds without
-# publishing. The same tag publishes the container image
-# (.github/workflows/docker.yml): the Linux core, not the desktop app.
+# app/pubspec.yaml, 0.1.0 for the first release) also builds Windows and
+# Android only, and publishes them as a GitHub release, each file twice:
+# under a fixed name, which the README's releases/latest/download links
+# fetch, and with the version in its name
+# (Minab-VPN-Plus-0.1.0-Android-arm64-v8a.apk), which installed apps use
+# during the update manifest transition. "Run workflow" builds without
+# publishing. macOS, Linux, and Docker are not built by this fork.
+# Set the repository variable PLATFORMS to "android,windows" (Settings,
+# Secrets and variables, Actions, Variables); with it unset both build.
 #
 # Secrets for the Android release key (required for a tag):
 #   ANDROID_KEYSTORE_BASE64    the .jks file, base64-encoded
@@ -65,9 +67,9 @@ jobs:
       - name: Update notice
         run: |
           jq -e 'type == "object"
-            and all(keys[]; IN("android", "linux", "macos", "windows"))
+            and all(keys[]; IN("android", "windows"))
             and all(.[]; type == "string" and test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' .github/updates.json >/dev/null || {
-            echo "::error::updates.json must be an object whose keys are android, linux, macos, or windows, each with a \"major.minor.patch\" version"
+            echo "::error::updates.json must be an object whose keys are android or windows, each with a \"major.minor.patch\" version"
             exit 1
           }
           # A version that is never released would stop that system's
@@ -151,17 +153,17 @@ jobs:
           # The key updates are signed with (scripts/signing-key.ps1): the
           # core and the TUN service take only updates it signed; without
           # it they take none.
-          ARMAN_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          MINAB_VPN_PLUS_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
           # The key the build profile is built with, when there is one.
-          ARMAN_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          MINAB_VPN_PLUS_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
         run: ./scripts/build-windows.ps1
       - name: Release names
         shell: pwsh
         run: |
           $v = '${{ needs.test.outputs.version }}'
           New-Item -ItemType Directory out | Out-Null
-          Move-Item "dist/Arman-VPN-$v-Windows-x64.zip" out/Arman-VPN-Windows-x64.zip
-          Move-Item "dist/Arman-VPN-$v-Windows-Setup-x64.exe" out/Arman-VPN-Windows-Setup-x64.exe
+          Move-Item "dist/Minab-VPN-Plus-$v-Windows-x64.zip" out/Minab-VPN-Plus-Windows-x64.zip
+          Move-Item "dist/Minab-VPN-Plus-$v-Windows-Setup-x64.exe" out/Minab-VPN-Plus-Windows-Setup-x64.exe
       - uses: actions/upload-artifact@v7
         with:
           name: windows
@@ -219,11 +221,11 @@ jobs:
       - name: Build
         env:
           # The key the build profile is built with, when there is one.
-          ARMAN_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          MINAB_VPN_PLUS_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
         run: |
           v='${{ needs.test.outputs.version }}'
           mkdir -p app/android/app/libs
-          flags="-s -w -X github.com/armanlife/arman-vpn-client/core/internal/version.Current=$v"
+          flags="-s -w -X github.com/meiyou313/Minab-VPN-Plus/core/internal/version.Current=$v"
           # The build scripts' optional local settings (scripts/build-local.sh,
           # which the step above puts there when there is a profile). Without
           # it the ordinary library is built, which is what this repository's
@@ -263,10 +265,10 @@ jobs:
           mkdir -p ../out
           flutter build apk --release --split-per-abi --dart-define=APP_VERSION=$v
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../out/Arman-VPN-Android-$abi.apk"
+            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../out/Minab-VPN-Plus-Android-$abi.apk"
           done
           flutter build apk --release --dart-define=APP_VERSION=$v
-          cp build/app/outputs/flutter-apk/app-release.apk ../out/Arman-VPN-Android-universal.apk
+          cp build/app/outputs/flutter-apk/app-release.apk ../out/Minab-VPN-Plus-Android-universal.apk
       - name: Remove the key
         if: always()
         run: rm -f app/android/release.jks app/android/key.properties
@@ -276,219 +278,8 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  linux:
-    needs: test
-    if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && (vars.PLATFORMS == '' || contains(vars.PLATFORMS, 'linux'))
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: core/go.mod
-          cache-dependency-path: core/go.sum
-      # The optional build profile, when this repository has the secrets for
-      # one; without them this does nothing and the ordinary client is built.
-      - name: Build profile
-        uses: ./.github/actions/build-profile
-        with:
-          repository: ${{ secrets.PROFILE_MODULE_REPO }}
-          ssh-key: ${{ secrets.PROFILE_MODULE_KEY }}
-          key: ${{ secrets.PROFILE_RELAY_KEY }}
-      - name: Build
-        env:
-          # The key the build profile is built with, when there is one.
-          ARMAN_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
-        run: bash scripts/build-linux-core.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: linux
-          path: dist/arman-vpn-core-linux-*.tar.gz
-          if-no-files-found: error
-
-  linux-desktop:
-    needs: test
-    if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && (vars.PLATFORMS == '' || contains(vars.PLATFORMS, 'linux'))
-    strategy:
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-22.04
-          - arch: arm64
-            runner: ubuntu-22.04-arm
-    # The oldest supported runners: the app runs where their glibc and GTK do.
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: core/go.mod
-          cache-dependency-path: core/go.sum
-      - uses: subosito/flutter-action@v2
-        if: matrix.arch == 'amd64'
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      # Flutter publishes SDK archives for x64 Linux only; on ARM it runs
-      # from its Git tag and fetches its ARM engine itself.
-      - name: Flutter (ARM)
-        if: matrix.arch == 'arm64'
-        run: |
-          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
-          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
-          "$HOME/flutter/bin/flutter" --version
-      - name: Build tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev
-      # A real TUN, as root, for a minute (internal/tunservice/e2e_test.go):
-      # this computer is CI's.
-      - name: TUN end to end
-        working-directory: core
-        run: |
-          go test -c -tags 'e2e with_gvisor' -o "$RUNNER_TEMP/e2e.test" ./internal/tunservice
-          sudo "$RUNNER_TEMP/e2e.test" -test.run TestEndToEnd -test.v
-      # The service installed with systemd for this user, who then removes
-      # it through the service, without a prompt.
-      - name: TUN service with systemd
-        working-directory: core
-        run: |
-          go build -tags with_gvisor -o "$RUNNER_TEMP/arman-vpn-tun" ./cmd/arman-vpn-tun
-          sudo "$RUNNER_TEMP/arman-vpn-tun" install
-          systemctl is-active arman-vpn-tun
-          "$RUNNER_TEMP/arman-vpn-tun" uninstall
-          for i in $(seq 20); do systemctl is-active --quiet arman-vpn-tun || break; sleep 0.5; done
-          if systemctl is-active --quiet arman-vpn-tun; then echo "the service still runs"; exit 1; fi
-          test ! -e /etc/systemd/system/arman-vpn-tun.service
-          test ! -e /opt/arman-vpn-tun
-      # The optional build profile, when this repository has the secrets for
-      # one; without them this does nothing and the ordinary client is built.
-      - name: Build profile
-        uses: ./.github/actions/build-profile
-        with:
-          repository: ${{ secrets.PROFILE_MODULE_REPO }}
-          ssh-key: ${{ secrets.PROFILE_MODULE_KEY }}
-          key: ${{ secrets.PROFILE_RELAY_KEY }}
-      - name: Build
-        env:
-          # The key updates are signed with: the core and the TUN service
-          # take only updates it signed; without it they take none.
-          ARMAN_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
-          # The key the build profile is built with, when there is one.
-          ARMAN_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
-        run: bash scripts/build-linux.sh
-      - name: Release name
-        run: |
-          mkdir out
-          mv "dist/Arman-VPN-${{ needs.test.outputs.version }}-Linux-${{ matrix.arch }}.tar.gz" "out/Arman-VPN-Linux-${{ matrix.arch }}.tar.gz"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: linux-desktop-${{ matrix.arch }}
-          path: out/*
-          if-no-files-found: error
-
-  macos:
-    needs: test
-    if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && (vars.PLATFORMS == '' || contains(vars.PLATFORMS, 'macos'))
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: core/go.mod
-          cache-dependency-path: core/go.sum
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      # What runs only on macOS: the system proxy, the TUN service and its
-      # socket, DNS settings, the core's binding outside the TUN, and the
-      # app's update.
-      - name: Core tests on macOS
-        working-directory: core
-        run: |
-          go vet ./...
-          go test -skip "$MAC_UPDATE_TESTS" ./internal/desktop ./internal/config ./internal/egress ./internal/netstate ./internal/tunapi ./internal/tunservice ./internal/update
-          go test -tags with_gvisor ./internal/tunstack/
-        env:
-          MAC_UPDATE_TESTS: TestTheAppOpensWithItsArguments|TestTheBundleLosesTheQuarantineMark
-      # The update's Launch Services and quarantine tests. Not yet run on a
-      # Mac but here, so a failure shows without holding the release back.
-      - name: Update tests that need a Mac
-        continue-on-error: true
-        working-directory: core
-        run: go test -v -run 'TestTheAppOpensWithItsArguments|TestTheBundleLosesTheQuarantineMark' ./internal/update
-      # A real TUN, as root, for a minute (internal/tunservice/e2e_test.go):
-      # this computer is CI's. Not yet run on a Mac but here, so a failure
-      # shows without holding the release back.
-      - name: TUN end to end
-        continue-on-error: true
-        working-directory: core
-        run: |
-          go test -c -tags 'e2e with_gvisor' -o "$RUNNER_TEMP/e2e.test" ./internal/tunservice
-          sudo "$RUNNER_TEMP/e2e.test" -test.run TestEndToEnd -test.v
-      # The service installed with launchd for this user, who then removes
-      # it through the service, without a prompt.
-      - name: TUN service with launchd
-        continue-on-error: true
-        working-directory: core
-        run: |
-          go build -tags with_gvisor -o "$RUNNER_TEMP/arman-vpn-tun" ./cmd/arman-vpn-tun
-          sudo "$RUNNER_TEMP/arman-vpn-tun" install
-          sudo launchctl print system/com.arman.firefoxvpn.tun | head -20
-          "$RUNNER_TEMP/arman-vpn-tun" uninstall
-          for i in $(seq 20); do sudo launchctl print system/com.arman.firefoxvpn.tun >/dev/null 2>&1 || break; sleep 0.5; done
-          if sudo launchctl print system/com.arman.firefoxvpn.tun >/dev/null 2>&1; then echo "the job is still loaded"; exit 1; fi
-          test ! -e /Library/LaunchDaemons/com.arman.firefoxvpn.tun.plist
-          test ! -e "/Library/Application Support/Arman VPN TUN"
-      # The optional build profile, when this repository has the secrets for
-      # one; without them this does nothing and the ordinary client is built.
-      - name: Build profile
-        uses: ./.github/actions/build-profile
-        with:
-          repository: ${{ secrets.PROFILE_MODULE_REPO }}
-          ssh-key: ${{ secrets.PROFILE_MODULE_KEY }}
-          key: ${{ secrets.PROFILE_RELAY_KEY }}
-      - name: Build
-        env:
-          # The key updates are signed with: the core and the TUN service
-          # take only updates it signed; without it they take none.
-          ARMAN_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
-          # The key the build profile is built with, when there is one.
-          ARMAN_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
-        run: bash scripts/build-macos.sh
-      # The app's own update, end to end: the app just built, in
-      # /Applications, updates itself to a test release on loopback
-      # (scripts/test-update-macos.sh). Not yet run on a Mac but here, so a
-      # failure shows without holding the release back.
-      - name: App update end to end
-        continue-on-error: true
-        # Its own waits end within about 10 minutes; a dialog nobody answers
-        # must not hold the release for the job's 6 hours.
-        timeout-minutes: 20
-        run: bash scripts/test-update-macos.sh "$RUNNER_TEMP/update-test"
-      # Its screenshots and logs; not on a release, which takes every
-      # artifact of the run.
-      - uses: actions/upload-artifact@v7
-        if: always() && !startsWith(github.ref, 'refs/tags/v')
-        with:
-          name: macos-update-test
-          path: ${{ runner.temp }}/update-test
-          if-no-files-found: ignore
-      - name: Release name
-        run: |
-          mkdir out
-          mv "dist/Arman-VPN-${{ needs.test.outputs.version }}-macOS.dmg" out/Arman-VPN-macOS.dmg
-          mv "dist/Arman-VPN-${{ needs.test.outputs.version }}-macOS.tar.gz" out/Arman-VPN-macOS.tar.gz
-      - uses: actions/upload-artifact@v7
-        with:
-          name: macos
-          path: out/*
-          if-no-files-found: error
-
   release:
-    needs: [test, windows, android, linux, linux-desktop, macos]
+    needs: [test, windows, android]
     # A platform left out by PLATFORMS is skipped, not failed: the release
     # goes on with the rest.
     if: startsWith(github.ref, 'refs/tags/v') && !failure() && !cancelled()
@@ -505,22 +296,16 @@ jobs:
         with:
           path: release
           merge-multiple: true
-      # A copy of each file with the version after the program's name; and
-      # the app's files under their names before 1.0.9 (Firefox-VPN-*),
-      # which the update and the Android Download button of those versions
-      # look for.
+      # A copy of each file with the version after the program's name.
       - name: Versioned names
         working-directory: release
         run: |
           v="${GITHUB_REF_NAME#v}"
           for f in *; do
             case "$f" in
-              Arman-VPN-*)
-                rest="${f#Arman-VPN-}"
-                cp "$f" "Arman-VPN-$v-$rest"
-                cp "$f" "Firefox-VPN-$rest"
-                cp "$f" "Firefox-VPN-$v-$rest" ;;
-              arman-vpn-core-*) cp "$f" "arman-vpn-core-$v-${f#arman-vpn-core-}" ;;
+              Minab-VPN-Plus-*)
+                rest="${f#Minab-VPN-Plus-}"
+                cp "$f" "Minab-VPN-Plus-$v-$rest" ;;
             esac
           done
           ls
@@ -528,17 +313,17 @@ jobs:
         working-directory: release
         run: |
           sha256sum * > SHA256SUMS.txt
-          printf '# Arman VPN version: %s\n' "${GITHUB_REF_NAME#v}" >> SHA256SUMS.txt
+          printf '# Minab VPN Plus version: %s\n' "${GITHUB_REF_NAME#v}" >> SHA256SUMS.txt
           cat SHA256SUMS.txt
       # The Windows app installs a new version only when the release key
       # signed this list (core/internal/update): SHA256SUMS.txt.sig.
       - name: Sign the checksums
         working-directory: core
         env:
-          ARMAN_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          MINAB_VPN_PLUS_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
         run: |
-          if [ -z "$ARMAN_VPN_SIGNING_KEY" ]; then
-            echo "::error::no release key (the secret ARMAN_VPN_SIGNING_KEY): the apps could not install this release"
+          if [ -z "$MINAB_VPN_PLUS_SIGNING_KEY" ]; then
+            echo "::error::no release key (the secret MINAB_VPN_PLUS_SIGNING_KEY): the apps could not install this release"
             exit 1
           fi
           go run ./tools/sign ../release/SHA256SUMS.txt
@@ -552,5 +337,5 @@ jobs:
           bash scripts/release-notes.sh > notes.md
           gh release create "$GITHUB_REF_NAME" release/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Arman VPN ${{ needs.test.outputs.version }}" \
+            --title "Minab VPN Plus ${{ needs.test.outputs.version }}" \
             --notes-file notes.md
