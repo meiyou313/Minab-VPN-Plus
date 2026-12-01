@@ -276,17 +276,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l.monitorSwitchedTo('Netherlands')), findsOneWidget);
 
-      await _scrollTo(tester, find.byKey(const ValueKey('NL')), delta: -180);
+      await _scrollTo(tester, find.byKey(const ValueKey('NL')).last, delta: -180);
       expect(
         find.descendant(
-          of: find.byKey(const ValueKey('NL')),
+          of: find.byKey(const ValueKey('NL')).last,
           matching: find.byIcon(Icons.radio_button_checked_rounded),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
-          of: find.byKey(const ValueKey('DE')),
+          of: find.byKey(const ValueKey('DE')).last,
           matching: find.byIcon(Icons.radio_button_unchecked_rounded),
         ),
         findsOneWidget,
