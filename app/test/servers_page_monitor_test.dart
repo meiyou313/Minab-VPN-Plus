@@ -276,17 +276,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l.monitorSwitchedTo('Netherlands')), findsOneWidget);
 
-      await _scrollTo(tester, find.byKey(const ValueKey('NL')).last, delta: -180);
+      final nlRow = find.ancestor(
+        of: find.text('Amsterdam'),
+        matching: find.byType(InkWell),
+      );
+      final deRow = find.ancestor(
+        of: find.text('Frankfurt'),
+        matching: find.byType(InkWell),
+      );
+      await _scrollTo(tester, find.text('Amsterdam'), delta: -180);
+      await _scrollTo(tester, find.text('Frankfurt'), delta: -180);
       expect(
         find.descendant(
-          of: find.byKey(const ValueKey('NL')).last,
+          of: nlRow,
           matching: find.byIcon(Icons.radio_button_checked_rounded),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
-          of: find.byKey(const ValueKey('DE')).last,
+          of: deRow,
           matching: find.byIcon(Icons.radio_button_unchecked_rounded),
         ),
         findsOneWidget,
