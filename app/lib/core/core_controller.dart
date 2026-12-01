@@ -707,7 +707,7 @@ class CoreController extends ChangeNotifier {
       if (current.isEmpty || current == 'fastest') {
         // The core picked the server: its health is judged by a connection
         // test through the tunnel instead of a ping of a named country.
-        return _mainServerDownByTest(settings, runId);
+        return await _mainServerDownByTest(settings, runId);
       }
       final loc = _lastPing[current];
       if (loc != null && loc.answered) {
