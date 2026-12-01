@@ -218,6 +218,81 @@ jobs:
           repository: ${{ secrets.PROFILE_MODULE_REPO }}
           ssh-key: ${{ secrets.PROFILE_MODULE_KEY }}
           key: ${{ secrets.PROFILE_RELAY_KEY }}
+      - name: Gradle Maven mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat <<'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          def mirrorUrl = java.net.URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+          def fallbackUrl = java.net.URI.create('https://repo.maven.apache.org/maven2/')
+          def mirrorName = 'GoogleMavenCentralMirror'
+          def fallbackName = 'MavenCentralFallback'
+
+          def patchRepos = { RepositoryHandler repos ->
+              repos.all { repo ->
+                  if (repo.name == mirrorName || repo.name == fallbackName) {
+                      return
+                  }
+                  if (repo instanceof MavenArtifactRepository) {
+                      def u = repo.url?.toString() ?: ''
+                      if (u.contains('repo.maven.apache.org') || u.contains('repo1.maven.org')) {
+                          repo.setUrl(mirrorUrl)
+                      }
+                  }
+              }
+          }
+
+          def prependMirror = { RepositoryHandler repos ->
+              if (repos.findByName(mirrorName) == null) {
+                  def m = repos.maven {
+                      name = mirrorName
+                      url = mirrorUrl
+                  }
+                  repos.remove(m)
+                  repos.addFirst(m)
+              }
+          }
+
+          def appendFallback = { RepositoryHandler repos ->
+              if (repos.findByName(fallbackName) == null) {
+                  repos.maven {
+                      name = fallbackName
+                      url = fallbackUrl
+                  }
+              }
+          }
+
+          beforeSettings { settings ->
+              patchRepos(settings.buildscript.repositories)
+              patchRepos(settings.pluginManagement.repositories)
+              patchRepos(settings.dependencyResolutionManagement.repositories)
+          }
+
+          settingsEvaluated { settings ->
+              def pm = settings.pluginManagement.repositories
+              if (pm.isEmpty()) {
+                  pm.maven {
+                      name = mirrorName
+                      url = mirrorUrl
+                  }
+                  pm.google()
+                  pm.gradlePluginPortal()
+                  appendFallback(pm)
+              } else {
+                  prependMirror(pm)
+                  appendFallback(pm)
+              }
+              def drm = settings.dependencyResolutionManagement.repositories
+              if (!drm.isEmpty()) {
+                  prependMirror(drm)
+                  appendFallback(drm)
+              }
+          }
+
+          allprojects { project ->
+              patchRepos(project.buildscript.repositories)
+              patchRepos(project.repositories)
+          }
+          EOF
       - name: Build
         env:
           # The key the build profile is built with, when there is one.
