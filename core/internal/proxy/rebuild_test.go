@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/fxa"
-	"github.com/armanlife/arman-vpn-client/core/internal/guardian"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/fxa"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/guardian"
 )
 
 // rebuildController has one session that fails with openErr and a factory

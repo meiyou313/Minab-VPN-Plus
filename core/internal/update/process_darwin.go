@@ -13,10 +13,10 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/logx"
 )
 
-// On macOS the app is its bundle (Arman VPN.app), in the release's
+// On macOS the app is its bundle (Minab VPN Plus.app), in the release's
 // tar.gz.
 func init() { thePackage = macPackage }
 

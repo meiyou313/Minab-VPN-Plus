@@ -74,5 +74,5 @@ runs:
         cp profile/wiring/build-local.sh scripts/build-local.sh
         printf 'go %s\n\nuse .\nuse ../profile\n' \
           "$(sed -n 's/^go \([0-9.]*\)$/\1/p' core/go.mod)" > core/go.work
-        echo "ARMAN_PROFILE_DIR=$GITHUB_WORKSPACE/profile" >> "$GITHUB_ENV"
+        echo "MINAB_VPN_PLUS_PROFILE_DIR=$GITHUB_WORKSPACE/profile" >> "$GITHUB_ENV"
         echo 'Build profile in place.'

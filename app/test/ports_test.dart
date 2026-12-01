@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:arman_vpn/core/core_api.dart';
-import 'package:arman_vpn/core/core_process.dart';
-import 'package:arman_vpn/core/ports.dart';
+import 'package:minab_vpn_plus/core/core_api.dart';
+import 'package:minab_vpn_plus/core/core_process.dart';
+import 'package:minab_vpn_plus/core/ports.dart';
 
 void main() {
   test('reads and replaces ports', () {

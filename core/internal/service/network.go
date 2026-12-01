@@ -13,14 +13,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/config"
-	"github.com/armanlife/arman-vpn-client/core/internal/controlplane"
-	"github.com/armanlife/arman-vpn-client/core/internal/evasion"
-	"github.com/armanlife/arman-vpn-client/core/internal/guardian"
-	"github.com/armanlife/arman-vpn-client/core/internal/hellosplit"
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
-	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
-	"github.com/armanlife/arman-vpn-client/core/internal/resolver"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/config"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/controlplane"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/evasion"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/guardian"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/hellosplit"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/logx"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/proxy"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/resolver"
 )
 
 const apiRelayDialTimeout = 20 * time.Second

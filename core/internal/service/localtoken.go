@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/securefile"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/securefile"
 )
 
 // localTokenHeader carries the local API token. Local clients that can read

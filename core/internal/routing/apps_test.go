@@ -37,7 +37,7 @@ func TestAppListDownloadKeepsPackageNames(t *testing.T) {
 	if err := DownloadAppList(context.Background(), client, dir, "ir"); err != nil {
 		t.Fatal(err)
 	}
-	if asked != "/arman-org/android-direct-apps/main/dist/ir.json" {
+	if asked != "/minab-org/android-direct-apps/main/dist/ir.json" {
 		t.Fatalf("asked for %q", asked)
 	}
 	got := ReadAppList(dir, "ir")
@@ -79,7 +79,7 @@ func TestAppListFallsBackToTheMirror(t *testing.T) {
 	if err := DownloadAppList(context.Background(), &http.Client{Transport: rewriteTo{srv}}, dir, "ru"); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(asked, " ") != "/arman-org/android-direct-apps/main/dist/ru.json /gh/arman-org/android-direct-apps@main/dist/ru.json" {
+	if strings.Join(asked, " ") != "/minab-org/android-direct-apps/main/dist/ru.json /gh/minab-org/android-direct-apps@main/dist/ru.json" {
 		t.Fatalf("asked %v", asked)
 	}
 	if got := ReadAppList(dir, "ru"); strings.Join(got, ",") != "by.mtbank.Moby" {

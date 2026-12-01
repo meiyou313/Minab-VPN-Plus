@@ -18,12 +18,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/config"
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
-	"github.com/armanlife/arman-vpn-client/core/internal/netstate"
-	"github.com/armanlife/arman-vpn-client/core/internal/securefile"
-	"github.com/armanlife/arman-vpn-client/core/internal/service"
-	"github.com/armanlife/arman-vpn-client/core/internal/tun"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/config"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/logx"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/netstate"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/securefile"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/service"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/tun"
 )
 
 var (

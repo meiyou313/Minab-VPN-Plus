@@ -3,8 +3,8 @@ package service
 import (
 	"testing"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
-	"github.com/armanlife/arman-vpn-client/core/internal/serverlist"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/proxy"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/serverlist"
 )
 
 func oneServerCountry(code, host string) serverlist.Country {

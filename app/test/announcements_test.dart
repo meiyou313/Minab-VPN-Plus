@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:arman_vpn/app_settings.dart';
-import 'package:arman_vpn/core/announcements.dart';
+import 'package:minab_vpn_plus/app_settings.dart';
+import 'package:minab_vpn_plus/core/announcements.dart';
 
 Map<String, Object?> announcement({
   String id = 'notice',

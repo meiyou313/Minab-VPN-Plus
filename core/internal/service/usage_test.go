@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/proxy"
 )
 
 // The recorder adds what the counters gained to the day; a new engine

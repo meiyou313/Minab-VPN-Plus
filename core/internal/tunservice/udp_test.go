@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
-	"github.com/armanlife/arman-vpn-client/core/internal/tun"
-	"github.com/armanlife/arman-vpn-client/core/internal/tunapi"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/proxy"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/tun"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/tunapi"
 )
 
 // testUDPPorts is the shape of the core's list, without QUIC.

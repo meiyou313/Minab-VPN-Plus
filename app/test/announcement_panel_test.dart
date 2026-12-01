@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:arman_vpn/app_settings.dart';
-import 'package:arman_vpn/core/announcements.dart';
-import 'package:arman_vpn/core/updates.dart';
-import 'package:arman_vpn/l10n/app_localizations.dart';
-import 'package:arman_vpn/ui/announcement_panel.dart';
-import 'package:arman_vpn/ui/app.dart';
+import 'package:minab_vpn_plus/app_settings.dart';
+import 'package:minab_vpn_plus/core/announcements.dart';
+import 'package:minab_vpn_plus/core/updates.dart';
+import 'package:minab_vpn_plus/l10n/app_localizations.dart';
+import 'package:minab_vpn_plus/ui/announcement_panel.dart';
+import 'package:minab_vpn_plus/ui/app.dart';
 
 void main() {
   testWidgets(

@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/tunapi"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/tunapi"
 )
 
 // InstallForUser installs the service for the user running this process.
@@ -60,7 +60,7 @@ func runElevated(args ...string) error {
 	if err != nil {
 		return err
 	}
-	report, err := os.CreateTemp("", "arman-vpn-tun-*.txt")
+	report, err := os.CreateTemp("", "minab-vpn-plus-tun-*.txt")
 	if err != nil {
 		return err
 	}

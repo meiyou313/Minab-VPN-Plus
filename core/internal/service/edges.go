@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/evasion"
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
-	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
-	"github.com/armanlife/arman-vpn-client/core/internal/resolver"
-	"github.com/armanlife/arman-vpn-client/core/internal/securefile"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/evasion"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/logx"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/proxy"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/resolver"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/securefile"
 )
 
 // The spare edges of this device: the addresses of Mozilla's recommended

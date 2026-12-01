@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/logx"
 )
 
 // missingDriver reports whether opening the adapter failed for want of the

@@ -14,12 +14,12 @@ import (
 )
 
 // linuxPackage is the Linux app's tar.gz for this processor
-// (scripts/build-linux.sh): an arman-vpn folder with the app, its lib/ and
+// (scripts/build-linux.sh): an minab-vpn-plus folder with the app, its lib/ and
 // data/, and core/.
 var linuxPackage = appPackage{
-	name:   func(v string) string { return "Arman-VPN-" + v + "-Linux-" + runtime.GOARCH + ".tar.gz" },
-	app:    "arman-vpn",
-	core:   "core/arman-vpn-core",
+	name:   func(v string) string { return "Minab-VPN-Plus-" + v + "-Linux-" + runtime.GOARCH + ".tar.gz" },
+	app:    "minab-vpn-plus",
+	core:   "core/minab-vpn-plus-core",
 	unpack: untar,
 }
 
@@ -27,9 +27,9 @@ var linuxPackage = appPackage{
 // VPN.app, for Apple silicon and Intel, as the disk image holds it. The
 // app's folder is the bundle, so an update replaces its Contents.
 var macPackage = appPackage{
-	name:   func(v string) string { return "Arman-VPN-" + v + "-macOS.tar.gz" },
-	app:    "Contents/MacOS/Arman VPN",
-	core:   "Contents/MacOS/arman-vpn-core",
+	name:   func(v string) string { return "Minab-VPN-Plus-" + v + "-macOS.tar.gz" },
+	app:    "Contents/MacOS/Minab VPN Plus",
+	core:   "Contents/MacOS/minab-vpn-plus-core",
 	unpack: untar,
 }
 
@@ -124,7 +124,7 @@ func untar(file, dir string) error {
 	linked := map[string]string{}
 	for _, e := range entries {
 		// The top folder's own entry; the app inside it has its name too
-		// (arman-vpn/arman-vpn).
+		// (minab-vpn-plus/minab-vpn-plus).
 		if top != "" && strings.TrimSuffix(e.name, "/")+"/" == top {
 			continue
 		}

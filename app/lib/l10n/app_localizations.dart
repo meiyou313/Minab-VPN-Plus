@@ -126,7 +126,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'Arman VPN'**
+  /// **'Minab VPN Plus'**
   String get appTitle;
 
   /// No description provided for @navOverview.
@@ -2733,6 +2733,90 @@ abstract class AppLocalizations {
   /// **'Locations'**
   String get locationsSection;
 
+  /// No description provided for @autoMonitorSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic monitoring'**
+  String get autoMonitorSection;
+
+  /// No description provided for @smartFailover.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Auto-Failover'**
+  String get smartFailover;
+
+  /// No description provided for @smartFailoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch the connected server and your selected servers in the background, and switch to the healthy one with the lowest ping when the current server is confirmed down.'**
+  String get smartFailoverHint;
+
+  /// No description provided for @autoReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Reconnect'**
+  String get autoReconnect;
+
+  /// No description provided for @autoReconnectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Test the current connection regularly; after two failed tests in a row, disconnect and immediately reconnect to the same server.'**
+  String get autoReconnectHint;
+
+  /// No description provided for @failoverServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Failover servers'**
+  String get failoverServers;
+
+  /// No description provided for @failoverServersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from the locations above after a delay test. The app switches to the healthy one with the lowest ping.'**
+  String get failoverServersHint;
+
+  /// No description provided for @failoverTests.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests to confirm outage'**
+  String get failoverTests;
+
+  /// No description provided for @monitorWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Watching the connection'**
+  String get monitorWatching;
+
+  /// No description provided for @monitorStartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Monitoring starts once connected.'**
+  String get monitorStartHint;
+
+  /// No description provided for @monitorReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnected to the same server'**
+  String get monitorReconnected;
+
+  /// No description provided for @monitorNoHealthyServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect failed and no healthy server was found'**
+  String get monitorNoHealthyServer;
+
+  /// No description provided for @monitorInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Check every {seconds} seconds'**
+  String monitorInterval(int seconds);
+
+  /// No description provided for @monitorSwitchedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to {country}'**
+  String monitorSwitchedTo(String country);
+
   /// No description provided for @dnsSummaryOk.
   ///
   /// In en, this message translates to:
@@ -2952,7 +3036,7 @@ abstract class AppLocalizations {
   /// No description provided for @tunBusy.
   ///
   /// In en, this message translates to:
-  /// **'Another copy of Arman VPN is using TUN mode.'**
+  /// **'Another copy of Minab VPN Plus is using TUN mode.'**
   String get tunBusy;
 
   /// No description provided for @tunNoDriver.
@@ -3000,13 +3084,13 @@ abstract class AppLocalizations {
   /// macOS: the reason its administrator password prompt shows when the app installs the TUN mode's service.
   ///
   /// In en, this message translates to:
-  /// **'Arman VPN wants to install the service for TUN mode.'**
+  /// **'Minab VPN Plus wants to install the service for TUN mode.'**
   String get tunInstallPrompt;
 
   /// macOS: the reason its administrator password prompt shows when the app removes the TUN mode's service while the service does not run.
   ///
   /// In en, this message translates to:
-  /// **'Arman VPN wants to remove the service for TUN mode.'**
+  /// **'Minab VPN Plus wants to remove the service for TUN mode.'**
   String get tunRemovePrompt;
 
   /// No description provided for @tunRemoveFailed.

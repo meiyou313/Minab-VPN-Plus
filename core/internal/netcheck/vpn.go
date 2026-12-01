@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/egress"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/egress"
 )
 
 // fastlyASN is Fastly's network, where Firefox VPN's exits are.

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/serverlist"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/serverlist"
 )
 
 func TestNormalizeProxyURLAddsHTTPS(t *testing.T) {

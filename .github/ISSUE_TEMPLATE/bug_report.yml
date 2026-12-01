@@ -1,12 +1,12 @@
 name: Bug report
-description: Report a problem with Arman VPN and share the details needed to investigate it.
+description: Report a problem with Minab VPN Plus and share the details needed to investigate it.
 labels: [bug]
 body:
   - type: checkboxes
     id: search-first
     attributes:
       label: Search first
-      description: Please [search existing issues](https://github.com/armanlife/arman-vpn-client/issues?q=is%3Aissue) before reporting.
+      description: Please [search existing issues](https://github.com/meiyou313/Minab-VPN-Plus/issues?q=is%3Aissue) before reporting.
       options:
         - label: I searched and no similar issues were found
           required: true
@@ -38,7 +38,7 @@ body:
     attributes:
       label: Relevant logs
       description: |
-        Reproduce the problem, then open **Logs** in the Arman VPN app. Select **Copy** and paste the log here.
+        Reproduce the problem, then open **Logs** in the Minab VPN Plus app. Select **Copy** and paste the log here.
         If you cannot get logs, explain why here.
       render: text
     validations:

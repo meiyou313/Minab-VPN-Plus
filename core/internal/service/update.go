@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/controlplane"
-	"github.com/armanlife/arman-vpn-client/core/internal/update"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/controlplane"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/update"
 )
 
 // The desktop app's updates (internal/update): the app finds a newer

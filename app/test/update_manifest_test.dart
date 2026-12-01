@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:arman_vpn/app_info.dart';
-import 'package:arman_vpn/app_settings.dart';
-import 'package:arman_vpn/core/updates.dart';
-import 'package:arman_vpn/core/announcements.dart';
+import 'package:minab_vpn_plus/app_info.dart';
+import 'package:minab_vpn_plus/app_settings.dart';
+import 'package:minab_vpn_plus/core/updates.dart';
+import 'package:minab_vpn_plus/core/announcements.dart';
 
 Map<String, Object?> record(
   String base, {
@@ -55,22 +55,22 @@ Future<String> fixture(
 Map<String, Object?> compactManifest(String base) {
   const files = {
     'android': {
-      'universal': 'Arman-VPN-Android-universal.apk',
-      'arm64-v8a': 'Arman-VPN-Android-arm64-v8a.apk',
-      'armeabi-v7a': 'Arman-VPN-Android-armeabi-v7a.apk',
-      'x86_64': 'Arman-VPN-Android-x86_64.apk',
+      'universal': 'Minab-VPN-Plus-Android-universal.apk',
+      'arm64-v8a': 'Minab-VPN-Plus-Android-arm64-v8a.apk',
+      'armeabi-v7a': 'Minab-VPN-Plus-Android-armeabi-v7a.apk',
+      'x86_64': 'Minab-VPN-Plus-Android-x86_64.apk',
     },
     'windows': {
-      'installer-x64': 'Arman-VPN-Windows-Setup-x64.exe',
-      'archive-x64': 'Arman-VPN-Windows-x64.zip',
+      'installer-x64': 'Minab-VPN-Plus-Windows-Setup-x64.exe',
+      'archive-x64': 'Minab-VPN-Plus-Windows-x64.zip',
     },
     'linux': {
-      'amd64': 'Arman-VPN-Linux-amd64.tar.gz',
-      'arm64': 'Arman-VPN-Linux-arm64.tar.gz',
+      'amd64': 'Minab-VPN-Plus-Linux-amd64.tar.gz',
+      'arm64': 'Minab-VPN-Plus-Linux-arm64.tar.gz',
     },
     'macos': {
-      'installer': 'Arman-VPN-macOS.dmg',
-      'archive': 'Arman-VPN-macOS.tar.gz',
+      'installer': 'Minab-VPN-Plus-macOS.dmg',
+      'archive': 'Minab-VPN-Plus-macOS.tar.gz',
     },
   };
   Map<String, Object?> platform(String os, String version) => {
@@ -157,13 +157,13 @@ void main() {
     () async {
       final assets = await fixture({
         for (final file in [
-          'Arman-VPN-Windows-x64.zip',
-          'Arman-VPN-Linux-amd64.tar.gz',
-          'Arman-VPN-macOS.tar.gz',
-          'Arman-VPN-Android-universal.apk',
+          'Minab-VPN-Plus-Windows-x64.zip',
+          'Minab-VPN-Plus-Linux-amd64.tar.gz',
+          'Minab-VPN-Plus-macOS.tar.gz',
+          'Minab-VPN-Plus-Android-universal.apk',
         ])
           'HEAD /v1.0.15/$file': (200, ''),
-        'HEAD /v1.0.16/Arman-VPN-Android-universal.apk': (200, ''),
+        'HEAD /v1.0.16/Minab-VPN-Plus-Android-universal.apk': (200, ''),
       });
       final manifest = compactManifest(assets);
       final requests = <String>[];
@@ -189,7 +189,7 @@ void main() {
       ))!;
       expect(
         await downloadUrl(latest, os: 'android', abi: 'arm64-v8a'),
-        '$assets/v1.0.16/Arman-VPN-Android-arm64-v8a.apk',
+        '$assets/v1.0.16/Minab-VPN-Plus-Android-arm64-v8a.apk',
       );
       expect(requests, List.filled(5, 'GET /updates.json'));
     },
@@ -604,8 +604,8 @@ void main() {
             'html_url': 'https://github.com/example/app/releases/tag/v1.2.3',
             'assets': [
               for (final name in [
-                'Arman-VPN-Windows-x64.zip',
-                'Arman-VPN-Windows-Setup-x64.exe',
+                'Minab-VPN-Plus-Windows-x64.zip',
+                'Minab-VPN-Plus-Windows-Setup-x64.exe',
                 'SHA256SUMS.txt',
                 'SHA256SUMS.txt.sig',
               ])
@@ -624,7 +624,7 @@ void main() {
       ))!;
       expect(
         release.installSource(os: 'windows')!['url'],
-        'https://downloads.example/Arman-VPN-Windows-x64.zip',
+        'https://downloads.example/Minab-VPN-Plus-Windows-x64.zip',
       );
       expect(requests, ['GET /updates.json', 'GET /releases/latest']);
     },
@@ -641,7 +641,7 @@ void main() {
             'html_url': 'https://github.com/example/app/releases/tag/v1.2.3',
             'assets': [
               for (final name in [
-                'Arman-VPN-Android-universal.apk',
+                'Minab-VPN-Plus-Android-universal.apk',
                 'SHA256SUMS.txt',
                 'SHA256SUMS.txt.sig',
               ])

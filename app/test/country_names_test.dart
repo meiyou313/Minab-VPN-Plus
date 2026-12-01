@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:arman_vpn/app_settings.dart';
-import 'package:arman_vpn/core/models.dart';
-import 'package:arman_vpn/l10n/app_localizations.dart';
-import 'package:arman_vpn/ui/local_country_names.dart';
-import 'package:arman_vpn/ui/widgets.dart';
+import 'package:minab_vpn_plus/app_settings.dart';
+import 'package:minab_vpn_plus/core/models.dart';
+import 'package:minab_vpn_plus/l10n/app_localizations.dart';
+import 'package:minab_vpn_plus/ui/local_country_names.dart';
+import 'package:minab_vpn_plus/ui/widgets.dart';
 
 /// Every country in Mozilla's server list, and the others the exit or the
 /// user's region can be in.

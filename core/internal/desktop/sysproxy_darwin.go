@@ -21,7 +21,7 @@ var macNetworkSetup = networkSetup{
 		if err != nil {
 			return "", err
 		}
-		return filepath.Join(dir, "Arman VPN", "previous-proxy.json"), nil
+		return filepath.Join(dir, "Minab VPN Plus", "previous-proxy.json"), nil
 	},
 }
 

@@ -11,10 +11,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/egress"
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
-	"github.com/armanlife/arman-vpn-client/core/internal/resolver"
-	"github.com/armanlife/arman-vpn-client/core/internal/routing"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/egress"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/logx"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/resolver"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/routing"
 )
 
 // ErrBlockedByRule is a connection refused by a routing rule.

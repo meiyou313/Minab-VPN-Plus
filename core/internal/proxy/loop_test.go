@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/egress"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/egress"
 )
 
 // One own address coming back is chance; two different ones within the

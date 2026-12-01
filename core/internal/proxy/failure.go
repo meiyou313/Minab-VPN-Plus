@@ -11,9 +11,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/accounts"
-	"github.com/armanlife/arman-vpn-client/core/internal/fxa"
-	"github.com/armanlife/arman-vpn-client/core/internal/guardian"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/accounts"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/fxa"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/guardian"
 )
 
 // Failure codes say why a connection through Mozilla failed, so the apps
@@ -30,7 +30,7 @@ const (
 	FailureUnreachable = "unreachable"
 	// FailureInsideVPN: as unreachable, on a device whose own internet
 	// already leaves through a VPN's exit (Fastly's network: another
-	// Arman VPN, on this device or one whose proxy it uses), which lets
+	// Minab VPN Plus, on this device or one whose proxy it uses), which lets
 	// only web ports through, not Mozilla's proxy port.
 	FailureInsideVPN = "inside_vpn"
 	// FailureUpstreamProxy: as unreachable, through the user's own SOCKS5

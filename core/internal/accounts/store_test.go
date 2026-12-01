@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/fxa"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/fxa"
 )
 
 // The manager's saves keep the device record that another writer stored

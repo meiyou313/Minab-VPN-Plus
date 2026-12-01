@@ -1,4 +1,4 @@
-module github.com/armanlife/arman-vpn-client/core
+module github.com/meiyou313/Minab-VPN-Plus/core
 
 go 1.27.2
 

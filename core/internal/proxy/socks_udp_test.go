@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/routing"
-	"github.com/armanlife/arman-vpn-client/core/internal/tun"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/routing"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/tun"
 )
 
 // fakeUDPTunnel echoes its packets, with its target in front.

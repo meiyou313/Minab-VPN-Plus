@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:arman_vpn/app_settings.dart';
-import 'package:arman_vpn/core/core_process.dart';
+import 'package:minab_vpn_plus/app_settings.dart';
+import 'package:minab_vpn_plus/core/core_process.dart';
 
 void main() {
   late Directory dir;
@@ -114,7 +114,7 @@ void main() {
     expect(
       CoreProcess.executableFrom(const []),
       endsWith(
-        Platform.isWindows ? r'core\arman-vpn-core.exe' : 'core/arman-vpn-core',
+        Platform.isWindows ? r'core\minab-vpn-plus-core.exe' : 'core/minab-vpn-plus-core',
       ),
     );
   });

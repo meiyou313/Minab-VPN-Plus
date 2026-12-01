@@ -12,10 +12,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/controlplane"
-	"github.com/armanlife/arman-vpn-client/core/internal/evasion"
-	"github.com/armanlife/arman-vpn-client/core/internal/hellosplit"
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/controlplane"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/evasion"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/hellosplit"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/logx"
 )
 
 // TokenRequestTimeout leaves time for the local attempts and relay recovery.

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/securefile"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/securefile"
 )
 
 // Default list sources, both from Chocolate4U/Iran-v2ray-rules; together

@@ -10,7 +10,7 @@ class AppLocalizationsAz extends AppLocalizations {
   AppLocalizationsAz([String locale = 'az']) : super(locale);
 
   @override
-  String get appTitle => 'Arman VPN';
+  String get appTitle => 'Minab VPN Plus';
 
   @override
   String get navOverview => 'İcmal';
@@ -1538,6 +1538,52 @@ class AppLocalizationsAz extends AppLocalizations {
   String get locationsSection => 'Məkanlar';
 
   @override
+  String get autoMonitorSection => 'Automatic monitoring';
+
+  @override
+  String get smartFailover => 'Smart Auto-Failover';
+
+  @override
+  String get smartFailoverHint => 'Watch the connected server and your selected servers in the background, and switch to the healthy one with the lowest ping when the current server is confirmed down.';
+
+  @override
+  String get autoReconnect => 'Auto-Reconnect';
+
+  @override
+  String get autoReconnectHint => 'Test the current connection regularly; after two failed tests in a row, disconnect and immediately reconnect to the same server.';
+
+  @override
+  String get failoverServers => 'Failover servers';
+
+  @override
+  String get failoverServersHint => 'Pick from the locations above after a delay test. The app switches to the healthy one with the lowest ping.';
+
+  @override
+  String get failoverTests => 'Tests to confirm outage';
+
+  @override
+  String get monitorWatching => 'Watching the connection';
+
+  @override
+  String get monitorStartHint => 'Monitoring starts once connected.';
+
+  @override
+  String get monitorReconnected => 'Reconnected to the same server';
+
+  @override
+  String get monitorNoHealthyServer => 'Reconnect failed and no healthy server was found';
+
+  @override
+  String monitorInterval(int seconds) {
+    return 'Check every $seconds seconds';
+  }
+
+  @override
+  String monitorSwitchedTo(String country) {
+    return 'Switched to $country';
+  }
+
+  @override
   String get dnsSummaryOk => 'Şifrəli DNS işləyir';
 
   @override
@@ -1679,7 +1725,7 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get tunBusy =>
-      'Arman VPN-in başqa nüsxəsi TUN rejimindən istifadə edir.';
+      'Minab VPN Plus-in başqa nüsxəsi TUN rejimindən istifadə edir.';
 
   @override
   String get tunNoDriver =>
@@ -1706,11 +1752,11 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get tunInstallPrompt =>
-      'Arman VPN TUN rejimi üçün xidməti quraşdırmaq istəyir.';
+      'Minab VPN Plus TUN rejimi üçün xidməti quraşdırmaq istəyir.';
 
   @override
   String get tunRemovePrompt =>
-      'Arman VPN TUN rejiminin xidmətini silmək istəyir.';
+      'Minab VPN Plus TUN rejiminin xidmətini silmək istəyir.';
 
   @override
   String tunRemoveFailed(String error) {

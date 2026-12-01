@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:arman_vpn/l10n/app_localizations.dart';
-import 'package:arman_vpn/ui/format.dart';
+import 'package:minab_vpn_plus/l10n/app_localizations.dart';
+import 'package:minab_vpn_plus/ui/format.dart';
 
 void main() {
   test('converts Gregorian dates to Jalali', () {

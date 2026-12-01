@@ -10,7 +10,7 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
-  String get appTitle => 'Arman VPN';
+  String get appTitle => 'Minab VPN Plus';
 
   @override
   String get navOverview => 'Aperçu';
@@ -1553,6 +1553,52 @@ class AppLocalizationsFr extends AppLocalizations {
   String get locationsSection => 'Emplacements';
 
   @override
+  String get autoMonitorSection => 'Automatic monitoring';
+
+  @override
+  String get smartFailover => 'Smart Auto-Failover';
+
+  @override
+  String get smartFailoverHint => 'Watch the connected server and your selected servers in the background, and switch to the healthy one with the lowest ping when the current server is confirmed down.';
+
+  @override
+  String get autoReconnect => 'Auto-Reconnect';
+
+  @override
+  String get autoReconnectHint => 'Test the current connection regularly; after two failed tests in a row, disconnect and immediately reconnect to the same server.';
+
+  @override
+  String get failoverServers => 'Failover servers';
+
+  @override
+  String get failoverServersHint => 'Pick from the locations above after a delay test. The app switches to the healthy one with the lowest ping.';
+
+  @override
+  String get failoverTests => 'Tests to confirm outage';
+
+  @override
+  String get monitorWatching => 'Watching the connection';
+
+  @override
+  String get monitorStartHint => 'Monitoring starts once connected.';
+
+  @override
+  String get monitorReconnected => 'Reconnected to the same server';
+
+  @override
+  String get monitorNoHealthyServer => 'Reconnect failed and no healthy server was found';
+
+  @override
+  String monitorInterval(int seconds) {
+    return 'Check every $seconds seconds';
+  }
+
+  @override
+  String monitorSwitchedTo(String country) {
+    return 'Switched to $country';
+  }
+
+  @override
   String get dnsSummaryOk => 'Le DNS chiffré fonctionne';
 
   @override
@@ -1693,7 +1739,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le service TUN est plus récent que cette application. Mettez l\'application à jour pour utiliser le mode TUN.';
 
   @override
-  String get tunBusy => 'Une autre copie de Arman VPN utilise le mode TUN.';
+  String get tunBusy => 'Une autre copie de Minab VPN Plus utilise le mode TUN.';
 
   @override
   String get tunNoDriver =>
@@ -1720,11 +1766,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tunInstallPrompt =>
-      'Arman VPN veut installer le service du mode TUN.';
+      'Minab VPN Plus veut installer le service du mode TUN.';
 
   @override
   String get tunRemovePrompt =>
-      'Arman VPN veut supprimer le service du mode TUN.';
+      'Minab VPN Plus veut supprimer le service du mode TUN.';
 
   @override
   String tunRemoveFailed(String error) {

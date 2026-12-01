@@ -83,6 +83,47 @@ class AppSettings extends ChangeNotifier {
   /// protocol. Kept in this file.
   Set<String> hiddenConnectionColumns = {'inbound', 'traffic', 'duration'};
 
+  // --- Minab VPN Plus: automatic monitoring (ServersPage) -----------------
+  // The two Location-page features share this file so the user's choices
+  // survive a restart. Both are off until the user turns them on, and both
+  // only run while the proxy is connected (CoreController enforces that).
+
+  /// Smart Auto-Failover: watch the connected server and the selected
+  /// servers in the background, and switch to the healthy selected server
+  /// with the lowest real delay when the current one is confirmed down.
+  bool smartFailoverEnabled = false;
+
+  /// The failover set: country codes the user picked (multi-select) on the
+  /// Servers page, stored lower-case.
+  Set<String> failoverServers = {};
+
+  /// How many failed tests confirm one selected server is down, per
+  /// server (1..5); a server without an entry uses [defaultFailoverTests].
+  Map<String, int> failoverTestCounts = {};
+
+  /// How often the failover set is re-tested, in seconds (5..120).
+  int failoverIntervalSec = 30;
+
+  /// Auto-Reconnect: when the current connection fails two tests in a row,
+  /// disconnect and immediately reconnect to the same server.
+  bool autoReconnectEnabled = false;
+
+  /// How often the current connection is tested, in seconds (5..120).
+  int autoReconnectIntervalSec = 30;
+
+  static const int defaultFailoverTests = 2;
+  static const int minMonitorIntervalSec = 5;
+  static const int maxMonitorIntervalSec = 120;
+
+  static int clampMonitorInterval(int v) =>
+      v.clamp(minMonitorIntervalSec, maxMonitorIntervalSec);
+
+  static int clampFailoverTests(int v) => v.clamp(1, 5);
+
+  /// The number of failed tests that confirms [code] is down.
+  int failoverTestsFor(String code) =>
+      clampFailoverTests(failoverTestCounts[code.toLowerCase()] ?? defaultFailoverTests);
+
   /// The app's languages, in the order the language menus list them.
   /// 'zh' is Simplified and 'zh_Hant' Traditional Chinese.
   static const supportedLanguages = [
@@ -231,6 +272,28 @@ class AppSettings extends ChangeNotifier {
         s.autostartShowsWindow = j['autostart_shows_window'] == true;
         s.autoConnect = j['auto_connect'] == true;
         s.udpNotice = j['udp_notice'] != false;
+        // Minab VPN Plus: automatic monitoring (ServersPage).
+        s.smartFailoverEnabled = j['smart_failover_enabled'] == true;
+        if (j['failover_servers'] case final List<Object?> v) {
+          s.failoverServers = {
+            for (final c in v.whereType<String>())
+              c.trim().toLowerCase(),
+          }..remove('');
+        }
+        if (j['failover_test_counts'] case final Map<String, Object?> v) {
+          s.failoverTestCounts = {
+            for (final e in v.entries)
+              if (e.value is int)
+                e.key.trim().toLowerCase(): clampFailoverTests(e.value as int),
+          };
+        }
+        if (j['failover_interval_sec'] case final int v) {
+          s.failoverIntervalSec = clampMonitorInterval(v);
+        }
+        s.autoReconnectEnabled = j['auto_reconnect_enabled'] == true;
+        if (j['auto_reconnect_interval_sec'] case final int v) {
+          s.autoReconnectIntervalSec = clampMonitorInterval(v);
+        }
         if (j['hidden_connection_columns'] case final List<Object?> v) {
           s.hiddenConnectionColumns = {...v.whereType<String>()};
         }
@@ -266,9 +329,27 @@ class AppSettings extends ChangeNotifier {
     bool? autoConnect,
     bool? udpNotice,
     Set<String>? hiddenConnectionColumns,
+    bool? smartFailoverEnabled,
+    Set<String>? failoverServers,
+    Map<String, int>? failoverTestCounts,
+    int? failoverIntervalSec,
+    bool? autoReconnectEnabled,
+    int? autoReconnectIntervalSec,
   }) {
     this.hiddenConnectionColumns =
         hiddenConnectionColumns ?? this.hiddenConnectionColumns;
+    this.smartFailoverEnabled =
+        smartFailoverEnabled ?? this.smartFailoverEnabled;
+    this.failoverServers = failoverServers ?? this.failoverServers;
+    this.failoverTestCounts = failoverTestCounts ?? this.failoverTestCounts;
+    this.failoverIntervalSec = failoverIntervalSec == null
+        ? this.failoverIntervalSec
+        : clampMonitorInterval(failoverIntervalSec);
+    this.autoReconnectEnabled =
+        autoReconnectEnabled ?? this.autoReconnectEnabled;
+    this.autoReconnectIntervalSec = autoReconnectIntervalSec == null
+        ? this.autoReconnectIntervalSec
+        : clampMonitorInterval(autoReconnectIntervalSec);
     this.udpNotice = udpNotice ?? this.udpNotice;
     this.autostart = autostart ?? this.autostart;
     this.autostartShowsWindow =
@@ -323,6 +404,12 @@ class AppSettings extends ChangeNotifier {
           'auto_connect': autoConnect,
           'udp_notice': udpNotice,
           'hidden_connection_columns': hiddenConnectionColumns.toList(),
+          'smart_failover_enabled': smartFailoverEnabled,
+          'failover_servers': failoverServers.toList()..sort(),
+          'failover_test_counts': failoverTestCounts,
+          'failover_interval_sec': failoverIntervalSec,
+          'auto_reconnect_enabled': autoReconnectEnabled,
+          'auto_reconnect_interval_sec': autoReconnectIntervalSec,
         }),
       );
     } on FileSystemException {

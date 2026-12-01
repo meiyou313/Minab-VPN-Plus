@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/config"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/config"
 )
 
 const edgeFixtureHost = "relay.workers.dev"
@@ -170,7 +170,7 @@ func TestRelayHealthCanRecoverWorkerDNSFailureThroughDomain(t *testing.T) {
 		if r.Host != edgeFixtureHost || r.URL.Query().Get("health") != "1" || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
 			t.Error("unexpected health request")
 		}
-		io.WriteString(w, `{"relay":"arman-vpn","version":1,"ready":true}`)
+		io.WriteString(w, `{"relay":"minab-vpn-plus","version":1,"ready":true}`)
 	})
 	for _, poisoned := range []bool{false, true} {
 		probe := newRelayHealthTest(config.Network{APIRelayECH: config.RelayECHOff})

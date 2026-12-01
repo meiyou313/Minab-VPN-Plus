@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/fxa"
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/fxa"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/logx"
 )
 
 const oauthRefreshLead = 2 * time.Minute

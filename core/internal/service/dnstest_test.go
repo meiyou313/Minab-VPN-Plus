@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/resolver"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/resolver"
 )
 
 // startTestDNS answers every A query with ip.

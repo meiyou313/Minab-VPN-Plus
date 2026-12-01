@@ -15,10 +15,10 @@ import (
 // Key is the base64 Ed25519 public key that updates must be signed with,
 // set by the build:
 //
-//	-ldflags "-X github.com/armanlife/arman-vpn-client/core/internal/signing.Key=..."
+//	-ldflags "-X github.com/meiyou313/Minab-VPN-Plus/core/internal/signing.Key=..."
 //
 // The release build uses the release key, whose private half only CI holds
-// (the secret ARMAN_VPN_SIGNING_KEY); a local build may use a developer
+// (the secret MINAB_VPN_PLUS_SIGNING_KEY); a local build may use a developer
 // key. A build without one takes no updates.
 var Key string
 

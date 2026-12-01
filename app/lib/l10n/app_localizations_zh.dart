@@ -10,7 +10,7 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get appTitle => 'Arman VPN';
+  String get appTitle => 'Minab VPN Plus';
 
   @override
   String get navOverview => '概览';
@@ -1482,6 +1482,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get locationsSection => '节点';
 
   @override
+  String get autoMonitorSection => 'Automatic monitoring';
+
+  @override
+  String get smartFailover => 'Smart Auto-Failover';
+
+  @override
+  String get smartFailoverHint => 'Watch the connected server and your selected servers in the background, and switch to the healthy one with the lowest ping when the current server is confirmed down.';
+
+  @override
+  String get autoReconnect => 'Auto-Reconnect';
+
+  @override
+  String get autoReconnectHint => 'Test the current connection regularly; after two failed tests in a row, disconnect and immediately reconnect to the same server.';
+
+  @override
+  String get failoverServers => 'Failover servers';
+
+  @override
+  String get failoverServersHint => 'Pick from the locations above after a delay test. The app switches to the healthy one with the lowest ping.';
+
+  @override
+  String get failoverTests => 'Tests to confirm outage';
+
+  @override
+  String get monitorWatching => 'Watching the connection';
+
+  @override
+  String get monitorStartHint => 'Monitoring starts once connected.';
+
+  @override
+  String get monitorReconnected => 'Reconnected to the same server';
+
+  @override
+  String get monitorNoHealthyServer => 'Reconnect failed and no healthy server was found';
+
+  @override
+  String monitorInterval(int seconds) {
+    return 'Check every $seconds seconds';
+  }
+
+  @override
+  String monitorSwitchedTo(String country) {
+    return 'Switched to $country';
+  }
+
+  @override
   String get dnsSummaryOk => '加密 DNS 工作正常';
 
   @override
@@ -1612,7 +1658,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tunAppOutdated => 'TUN 服务比此应用新。请更新应用以使用 TUN 模式。';
 
   @override
-  String get tunBusy => '另一个 Arman VPN 副本正在使用 TUN 模式。';
+  String get tunBusy => '另一个 Minab VPN Plus 副本正在使用 TUN 模式。';
 
   @override
   String get tunNoDriver => '系统的 TUN 驱动不可用。请重启电脑后重试。';
@@ -1636,10 +1682,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tunServiceRemoved => '已移除 TUN 服务。';
 
   @override
-  String get tunInstallPrompt => 'Arman VPN 想要安装 TUN 模式的服务。';
+  String get tunInstallPrompt => 'Minab VPN Plus 想要安装 TUN 模式的服务。';
 
   @override
-  String get tunRemovePrompt => 'Arman VPN 想要移除 TUN 模式的服务。';
+  String get tunRemovePrompt => 'Minab VPN Plus 想要移除 TUN 模式的服务。';
 
   @override
   String tunRemoveFailed(String error) {
@@ -1783,7 +1829,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
 
   @override
-  String get appTitle => 'Arman VPN';
+  String get appTitle => 'Minab VPN Plus';
 
   @override
   String get navOverview => '總覽';
@@ -3254,6 +3300,52 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get locationsSection => '位置';
 
   @override
+  String get autoMonitorSection => 'Automatic monitoring';
+
+  @override
+  String get smartFailover => 'Smart Auto-Failover';
+
+  @override
+  String get smartFailoverHint => 'Watch the connected server and your selected servers in the background, and switch to the healthy one with the lowest ping when the current server is confirmed down.';
+
+  @override
+  String get autoReconnect => 'Auto-Reconnect';
+
+  @override
+  String get autoReconnectHint => 'Test the current connection regularly; after two failed tests in a row, disconnect and immediately reconnect to the same server.';
+
+  @override
+  String get failoverServers => 'Failover servers';
+
+  @override
+  String get failoverServersHint => 'Pick from the locations above after a delay test. The app switches to the healthy one with the lowest ping.';
+
+  @override
+  String get failoverTests => 'Tests to confirm outage';
+
+  @override
+  String get monitorWatching => 'Watching the connection';
+
+  @override
+  String get monitorStartHint => 'Monitoring starts once connected.';
+
+  @override
+  String get monitorReconnected => 'Reconnected to the same server';
+
+  @override
+  String get monitorNoHealthyServer => 'Reconnect failed and no healthy server was found';
+
+  @override
+  String monitorInterval(int seconds) {
+    return 'Check every $seconds seconds';
+  }
+
+  @override
+  String monitorSwitchedTo(String country) {
+    return 'Switched to $country';
+  }
+
+  @override
   String get dnsSummaryOk => '加密 DNS 運作正常';
 
   @override
@@ -3386,7 +3478,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get tunAppOutdated => 'TUN 服務比此應用程式新。請更新應用程式以使用 TUN 模式。';
 
   @override
-  String get tunBusy => '另一個 Arman VPN 副本正在使用 TUN 模式。';
+  String get tunBusy => '另一個 Minab VPN Plus 副本正在使用 TUN 模式。';
 
   @override
   String get tunNoDriver => '系統的 TUN 驅動程式無法使用。請重新啟動電腦後再試一次。';
@@ -3410,10 +3502,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get tunServiceRemoved => '已移除 TUN 服務。';
 
   @override
-  String get tunInstallPrompt => 'Arman VPN 想要安裝 TUN 模式的服務。';
+  String get tunInstallPrompt => 'Minab VPN Plus 想要安裝 TUN 模式的服務。';
 
   @override
-  String get tunRemovePrompt => 'Arman VPN 想要移除 TUN 模式的服務。';
+  String get tunRemovePrompt => 'Minab VPN Plus 想要移除 TUN 模式的服務。';
 
   @override
   String tunRemoveFailed(String error) {

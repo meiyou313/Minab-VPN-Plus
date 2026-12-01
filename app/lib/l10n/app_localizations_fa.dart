@@ -10,7 +10,7 @@ class AppLocalizationsFa extends AppLocalizations {
   AppLocalizationsFa([String locale = 'fa']) : super(locale);
 
   @override
-  String get appTitle => 'Arman VPN';
+  String get appTitle => 'Minab VPN Plus';
 
   @override
   String get navOverview => 'نمای کلی';
@@ -1528,6 +1528,52 @@ class AppLocalizationsFa extends AppLocalizations {
   String get locationsSection => 'مکان‌ها';
 
   @override
+  String get autoMonitorSection => 'پایش خودکار';
+
+  @override
+  String get smartFailover => 'سوئیچ هوشمند خودکار';
+
+  @override
+  String get smartFailoverHint => 'سرور متصل و سرورهای منتخب را در پس‌زمینه پایش می‌کند و وقتی قطعی سرور فعلی تایید شد، به سالم‌ترین سرور با کمترین پینگ سوئیچ می‌کند.';
+
+  @override
+  String get autoReconnect => 'وصل دوباره خودکار';
+
+  @override
+  String get autoReconnectHint => 'اتصال فعلی را به‌طور منظم تست می‌کند؛ پس از دو تست ناموفق پشت سر هم، قطع و بلافاصله به همان سرور وصل می‌شود.';
+
+  @override
+  String get failoverServers => 'سرورهای منتخب';
+
+  @override
+  String get failoverServersHint => 'بعد از تست تاخیر، از مکان‌های بالا انتخاب کنید. برنامه به سالم‌ترین سرور با کمترین پینگ سوئیچ می‌کند.';
+
+  @override
+  String get failoverTests => 'تعداد تست برای تایید قطعی';
+
+  @override
+  String get monitorWatching => 'در حال پایش اتصال';
+
+  @override
+  String get monitorStartHint => 'پایش بعد از برقراری اتصال شروع می‌شود.';
+
+  @override
+  String get monitorReconnected => 'به همان سرور دوباره وصل شد';
+
+  @override
+  String get monitorNoHealthyServer => 'وصل دوباره ناموفق بود و سرور سالمی پیدا نشد';
+
+  @override
+  String monitorInterval(int seconds) {
+    return 'بررسی هر $seconds ثانیه';
+  }
+
+  @override
+  String monitorSwitchedTo(String country) {
+    return 'به $country سوئیچ شد';
+  }
+
+  @override
   String get dnsSummaryOk => 'DNS رمزنگاری‌شده کار می‌کند';
 
   @override
@@ -1664,7 +1710,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'سرویس TUN از این برنامه جدیدتر است. برای استفاده از حالت TUN برنامه را به‌روز کنید.';
 
   @override
-  String get tunBusy => 'حالت TUN را نسخه دیگری از Arman VPN استفاده می‌کند.';
+  String get tunBusy => 'حالت TUN را نسخه دیگری از Minab VPN Plus استفاده می‌کند.';
 
   @override
   String get tunNoDriver =>
@@ -1690,11 +1736,11 @@ class AppLocalizationsFa extends AppLocalizations {
   String get tunServiceRemoved => 'سرویس TUN حذف شد.';
 
   @override
-  String get tunInstallPrompt => 'برای حالت TUN، سرویس Arman VPN باید نصب شود.';
+  String get tunInstallPrompt => 'برای حالت TUN، سرویس Minab VPN Plus باید نصب شود.';
 
   @override
   String get tunRemovePrompt =>
-      'برای حذف حالت TUN، سرویس Arman VPN باید حذف شود.';
+      'برای حذف حالت TUN، سرویس Minab VPN Plus باید حذف شود.';
 
   @override
   String tunRemoveFailed(String error) {

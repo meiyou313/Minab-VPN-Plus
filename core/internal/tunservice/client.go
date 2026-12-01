@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/tunapi"
-	"github.com/armanlife/arman-vpn-client/core/internal/version"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/tunapi"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/version"
 )
 
 // The commands an ordinary user runs: the app (installing on the first TUN

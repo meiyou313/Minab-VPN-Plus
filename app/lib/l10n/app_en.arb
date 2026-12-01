@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Arman VPN",
+  "appTitle": "Minab VPN Plus",
   "navOverview": "Overview",
   "navAccounts": "Accounts",
   "navSettings": "Settings",
@@ -194,7 +194,11 @@
   "reasonQuotaThreshold": "Used {percent}% of its data, so the next account took over.",
   "@reasonQuotaThreshold": {
     "description": "An account set aside at the switch threshold (percent, the setting) while the next account is used.",
-    "placeholders": {"percent": {"type": "int"}}
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
   },
   "reasonQuotaExhausted": "This month's data is used up; it is used again after the monthly reset.",
   "reasonSignInRequired": "Sign in again to use this account.",
@@ -477,7 +481,16 @@
   "usageWeek": "Last 7 days",
   "usageMonth": "Last 30 days",
   "usagePage": "Page {page} of {pages}",
-  "@usagePage": {"placeholders": {"page": {"type": "int"}, "pages": {"type": "int"}}},
+  "@usagePage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
   "usageNewer": "Newer days",
   "usageOlder": "Older days",
   "delayProgress": "{done} of {total} tested",
@@ -694,7 +707,9 @@
   "updateRequired": "Please update to version {version}. This update is required.",
   "@updateRequired": {
     "placeholders": {
-      "version": { "type": "String" }
+      "version": {
+        "type": "String"
+      }
     }
   },
   "@updateAvailable": {
@@ -816,15 +831,27 @@
   "appClipboardReplace": "Replace",
   "appClipboardImportPrompt": "{count, plural, one{Found 1 installed app.} other{Found {count} installed apps.}} Add the matches to the current selection or replace it?",
   "@appClipboardImportPrompt": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "appClipboardImported": "{count, plural, one{Imported 1 app.} other{Imported {count} apps.}}",
   "@appClipboardImported": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "appClipboardExported": "{count, plural, one{Copied 1 package name.} other{Copied {count} package names.}}",
   "@appClipboardExported": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "connectRetrying": "Couldn't connect. Check your internet.",
   "failUnreachable": "Couldn't reach Mozilla's servers. Try another internet connection.",
@@ -909,6 +936,34 @@
   },
   "autoSection": "Automatic",
   "locationsSection": "Locations",
+  "autoMonitorSection": "Automatic monitoring",
+  "smartFailover": "Smart Auto-Failover",
+  "smartFailoverHint": "Watch the connected server and your selected servers in the background, and switch to the healthy one with the lowest ping when the current server is confirmed down.",
+  "autoReconnect": "Auto-Reconnect",
+  "autoReconnectHint": "Test the current connection regularly; after two failed tests in a row, disconnect and immediately reconnect to the same server.",
+  "monitorInterval": "Check every {seconds} seconds",
+  "@monitorInterval": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "failoverServers": "Failover servers",
+  "failoverServersHint": "Pick from the locations above after a delay test. The app switches to the healthy one with the lowest ping.",
+  "failoverTests": "Tests to confirm outage",
+  "monitorWatching": "Watching the connection",
+  "monitorStartHint": "Monitoring starts once connected.",
+  "monitorReconnected": "Reconnected to the same server",
+  "monitorSwitchedTo": "Switched to {country}",
+  "@monitorSwitchedTo": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "monitorNoHealthyServer": "Reconnect failed and no healthy server was found",
   "dnsSummaryOk": "Encrypted DNS works",
   "dnsSummaryFailed": "{count, plural, =1{1 name did not resolve} other{{count} names did not resolve}}",
   "dnsVia": "via {server}",
@@ -1001,7 +1056,7 @@
   "tunMissing": "The TUN service isn't installed.",
   "tunOutdated": "The TUN service is older than this app. Install it again to use TUN mode.",
   "tunAppOutdated": "The TUN service is newer than this app. Update the app to use TUN mode.",
-  "tunBusy": "Another copy of Arman VPN is using TUN mode.",
+  "tunBusy": "Another copy of Minab VPN Plus is using TUN mode.",
   "tunNoDriver": "The system's TUN driver isn't available. Restart the computer and try again.",
   "tunInstall": "Install",
   "tunInstallAgain": "Install again",
@@ -1009,11 +1064,11 @@
   "removeTunService": "Remove the TUN service",
   "removeTunServiceHint": "Removes the system service that TUN mode uses. Choosing TUN again installs it again.",
   "tunServiceRemoved": "The TUN service was removed.",
-  "tunInstallPrompt": "Arman VPN wants to install the service for TUN mode.",
+  "tunInstallPrompt": "Minab VPN Plus wants to install the service for TUN mode.",
   "@tunInstallPrompt": {
     "description": "macOS: the reason its administrator password prompt shows when the app installs the TUN mode's service."
   },
-  "tunRemovePrompt": "Arman VPN wants to remove the service for TUN mode.",
+  "tunRemovePrompt": "Minab VPN Plus wants to remove the service for TUN mode.",
   "@tunRemovePrompt": {
     "description": "macOS: the reason its administrator password prompt shows when the app removes the TUN mode's service while the service does not run."
   },

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/update"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/update"
 )
 
 // Only the app on this computer may download or install an update, and

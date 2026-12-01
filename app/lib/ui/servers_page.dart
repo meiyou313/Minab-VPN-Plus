@@ -62,13 +62,45 @@ class _ServersPageState extends State<ServersPage> {
   @override
   void initState() {
     super.initState();
+    _core.addListener(_onCoreChanged);
     _load();
   }
 
   @override
   void dispose() {
+    _core.removeListener(_onCoreChanged);
+    _core.stopMonitoring();
     _run?.cancel();
     super.dispose();
+  }
+
+  /// The core's status changed (its 2-second poll): arm the background
+  /// monitoring once the proxy is connected, and stop it when it is not.
+  /// The monitor itself also stops on a manual disconnect
+  /// (CoreController.setOn).
+  String _lastMonitorStatus = '';
+
+  void _onCoreChanged() {
+    _syncMonitoring();
+    final s = _core.monitoringStatus;
+    if (s != _lastMonitorStatus) {
+      _lastMonitorStatus = s;
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _syncMonitoring() {
+    final s = _core.status;
+    final enabled =
+        widget.settings.smartFailoverEnabled ||
+        widget.settings.autoReconnectEnabled;
+    final connected =
+        s != null && s.proxyOn && s.state.phase == Phase.running;
+    if (enabled && connected) {
+      if (!_core.monitoringActive) _core.startMonitoring(widget.settings);
+    } else if (!connected) {
+      if (_core.monitoringActive) _core.stopMonitoring();
+    }
   }
 
   Future<void> _load() async {
@@ -83,6 +115,8 @@ class _ServersPageState extends State<ServersPage> {
           _country = country;
         }
       });
+      _core.noteCurrentCountry(_country);
+      _syncMonitoring();
       // Delays measured a while ago, or never: measured again at once (the
       // core does it also while the proxy is off).
       final at = _pingedAt;
@@ -109,7 +143,10 @@ class _ServersPageState extends State<ServersPage> {
     if (!mounted) return;
     setState(() {
       _busy = null;
-      if (ok) _country = country;
+      if (ok) {
+        _country = country;
+        _core.noteCurrentCountry(country);
+      }
     });
   }
 
@@ -233,9 +270,15 @@ class _ServersPageState extends State<ServersPage> {
     return list;
   }
 
+  /// The interval sliders' in-progress values while dragged; committed to
+  /// the settings when the drag ends, so a drag does not save on every step.
+  int? _failoverIntervalDraft;
+  int? _reconnectIntervalDraft;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final settings = widget.settings;
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -362,8 +405,245 @@ class _ServersPageState extends State<ServersPage> {
                 ),
             ],
           ),
+        // Minab VPN Plus: automatic monitoring. Both features live here,
+        // side by side, each with its own switch and interval; either can
+        // run alone or both together (CoreController coordinates them).
+        const SizedBox(height: 20),
+        _SectionHeader(title: l.autoMonitorSection),
+        Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _monitorRow(
+                  title: l.smartFailover,
+                  subtitle: l.smartFailoverHint,
+                  value: settings.smartFailoverEnabled,
+                  onChanged: (v) {
+                    settings.update(smartFailoverEnabled: v);
+                    _syncMonitoring();
+                    setState(() {});
+                  },
+                ),
+                if (settings.smartFailoverEnabled) ...[
+                  _intervalSlider(
+                    seconds:
+                        _failoverIntervalDraft ?? settings.failoverIntervalSec,
+                    onChanged: (v) =>
+                        setState(() => _failoverIntervalDraft = v),
+                    onChangeEnd: (v) {
+                      _failoverIntervalDraft = null;
+                      settings.update(failoverIntervalSec: v);
+                      setState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l.failoverServers,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(l.failoverServersHint, style: muted),
+                  const SizedBox(height: 4),
+                  for (final loc in countries)
+                    _failoverServerRow(l, loc, settings),
+                ],
+                const Divider(height: 16),
+                _monitorRow(
+                  title: l.autoReconnect,
+                  subtitle: l.autoReconnectHint,
+                  value: settings.autoReconnectEnabled,
+                  onChanged: (v) {
+                    settings.update(autoReconnectEnabled: v);
+                    _syncMonitoring();
+                    setState(() {});
+                  },
+                ),
+                if (settings.autoReconnectEnabled)
+                  _intervalSlider(
+                    seconds:
+                        _reconnectIntervalDraft ??
+                        settings.autoReconnectIntervalSec,
+                    onChanged: (v) =>
+                        setState(() => _reconnectIntervalDraft = v),
+                    onChangeEnd: (v) {
+                      _reconnectIntervalDraft = null;
+                      settings.update(autoReconnectIntervalSec: v);
+                      setState(() {});
+                    },
+                  ),
+                const SizedBox(height: 4),
+                Text(_monitorStatusText(l), style: muted),
+                const SizedBox(height: 6),
+              ],
+            ),
+          ),
+        ),
       ],
     );
+  }
+
+  /// One monitoring feature's switch row: its name and hint, with the
+  /// switch on the side.
+  Widget _monitorRow({
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Switch(value: value, onChanged: onChanged),
+      ],
+    );
+  }
+
+  /// A 5–120 second interval slider; [onChanged] previews the drag,
+  /// [onChangeEnd] commits it.
+  Widget _intervalSlider({
+    required int seconds,
+    required ValueChanged<int> onChanged,
+    required ValueChanged<int> onChangeEnd,
+  }) {
+    final l = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l.monitorInterval(seconds)),
+        Slider(
+          value: seconds.toDouble(),
+          min: AppSettings.minMonitorIntervalSec.toDouble(),
+          max: AppSettings.maxMonitorIntervalSec.toDouble(),
+          divisions:
+              (AppSettings.maxMonitorIntervalSec -
+                      AppSettings.minMonitorIntervalSec) ~/
+                  5,
+          label: l.monitorInterval(seconds),
+          onChanged: (v) => onChanged(v.round()),
+          onChangeEnd: (v) => onChangeEnd(v.round()),
+        ),
+      ],
+    );
+  }
+
+  /// One failover candidate: a checkbox, its flag and delay, and — once
+  /// picked — how many failed tests confirm it is down (1–5, default 2).
+  Widget _failoverServerRow(
+    AppLocalizations l,
+    Location loc,
+    AppSettings settings,
+  ) {
+    final code = loc.code.toLowerCase();
+    final selected = settings.failoverServers.contains(code);
+    final count = settings.failoverTestsFor(code);
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Checkbox(
+          value: selected,
+          onChanged: (v) {
+            final servers = {...settings.failoverServers};
+            if (v == true) {
+              servers.add(code);
+            } else {
+              servers.remove(code);
+            }
+            settings.update(failoverServers: servers);
+            setState(() {});
+          },
+        ),
+        CountryFlag(code: loc.code, width: 30),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            locationName(l, loc.code, loc.name),
+            style: theme.textTheme.titleSmall,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        _Delay(location: loc, testing: _pending.contains(loc.code)),
+        if (selected) ...[
+          const SizedBox(width: 8),
+          Text(l.failoverTests, style: theme.textTheme.bodySmall),
+          IconButton(
+            icon: const Icon(Icons.remove_rounded),
+            tooltip: l.failoverTests,
+            onPressed: count > 1
+                ? () => _setFailoverTests(code, count - 1)
+                : null,
+          ),
+          Text(
+            '$count',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add_rounded),
+            tooltip: l.failoverTests,
+            onPressed: count < 5
+                ? () => _setFailoverTests(code, count + 1)
+                : null,
+          ),
+        ],
+      ],
+    );
+  }
+
+  void _setFailoverTests(String code, int count) {
+    final counts = {...widget.settings.failoverTestCounts};
+    counts[code.toLowerCase()] = AppSettings.clampFailoverTests(count);
+    widget.settings.update(failoverTestCounts: counts);
+    setState(() {});
+  }
+
+  /// What the monitor is doing, in the user's language.
+  String _monitorStatusText(AppLocalizations l) {
+    final st = _core.monitoringStatus;
+    if (st == 'reconnected') return l.monitorReconnected;
+    if (st == 'reconnectFailedNoHealthyServer') {
+      return l.monitorNoHealthyServer;
+    }
+    if (st.startsWith('switchedTo:')) {
+      final code = st.substring('switchedTo:'.length);
+      final loc = (_locations ?? const <Location>[])
+          .where((x) => x.code.toLowerCase() == code)
+          .firstOrNull;
+      return l.monitorSwitchedTo(
+        loc == null ? code.toUpperCase() : locationName(l, loc.code, loc.name),
+      );
+    }
+    if (_core.monitoringActive) return l.monitorWatching;
+    return l.monitorStartHint;
   }
 
   /// A location's second line: its city when it says more than the

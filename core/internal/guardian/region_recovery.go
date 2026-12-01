@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/controlplane"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/controlplane"
 )
 
 var regionRecovery struct {

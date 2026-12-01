@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/accounts"
+	"github.com/meiyou313/Minab-VPN-Plus/core/internal/accounts"
 )
 
 func TestGuardianRejectsRefreshedTokenWithoutSigningIn(t *testing.T) {

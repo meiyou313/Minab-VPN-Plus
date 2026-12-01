@@ -1,6 +1,6 @@
 {
   "@@locale": "fa",
-  "appTitle": "Arman VPN",
+  "appTitle": "Minab VPN Plus",
   "navOverview": "نمای کلی",
   "navAccounts": "حساب‌ها",
   "navSettings": "تنظیمات",
@@ -435,6 +435,34 @@
   "suggestedAdded": "{count, plural, =0{برنامه‌های پیشنهادی از قبل انتخاب شده‌اند} other{{count} برنامه پیشنهادی انتخاب شد}}",
   "autoSection": "خودکار",
   "locationsSection": "مکان‌ها",
+  "autoMonitorSection": "پایش خودکار",
+  "smartFailover": "سوئیچ هوشمند خودکار",
+  "smartFailoverHint": "سرور متصل و سرورهای منتخب را در پس‌زمینه پایش می‌کند و وقتی قطعی سرور فعلی تایید شد، به سالم‌ترین سرور با کمترین پینگ سوئیچ می‌کند.",
+  "autoReconnect": "وصل دوباره خودکار",
+  "autoReconnectHint": "اتصال فعلی را به‌طور منظم تست می‌کند؛ پس از دو تست ناموفق پشت سر هم، قطع و بلافاصله به همان سرور وصل می‌شود.",
+  "monitorInterval": "بررسی هر {seconds} ثانیه",
+  "@monitorInterval": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "failoverServers": "سرورهای منتخب",
+  "failoverServersHint": "بعد از تست تاخیر، از مکان‌های بالا انتخاب کنید. برنامه به سالم‌ترین سرور با کمترین پینگ سوئیچ می‌کند.",
+  "failoverTests": "تعداد تست برای تایید قطعی",
+  "monitorWatching": "در حال پایش اتصال",
+  "monitorStartHint": "پایش بعد از برقراری اتصال شروع می‌شود.",
+  "monitorReconnected": "به همان سرور دوباره وصل شد",
+  "monitorSwitchedTo": "به {country} سوئیچ شد",
+  "@monitorSwitchedTo": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "monitorNoHealthyServer": "وصل دوباره ناموفق بود و سرور سالمی پیدا نشد",
   "dnsSummaryOk": "DNS رمزنگاری‌شده کار می‌کند",
   "dnsSummaryFailed": "{count, plural, other{{count} نام پیدا نشد}}",
   "dnsVia": "از طریق {server}",
@@ -471,7 +499,7 @@
   "tunMissing": "سرویس TUN نصب نیست.",
   "tunOutdated": "سرویس TUN از این برنامه قدیمی‌تر است. برای استفاده از حالت TUN دوباره نصبش کنید.",
   "tunAppOutdated": "سرویس TUN از این برنامه جدیدتر است. برای استفاده از حالت TUN برنامه را به‌روز کنید.",
-  "tunBusy": "حالت TUN را نسخه دیگری از Arman VPN استفاده می‌کند.",
+  "tunBusy": "حالت TUN را نسخه دیگری از Minab VPN Plus استفاده می‌کند.",
   "tunNoDriver": "درایور TUN سیستم در دسترس نیست. سیستم را ری‌استارت کنید و دوباره امتحان کنید.",
   "tunInstall": "نصب",
   "tunInstallAgain": "نصب دوباره",
@@ -479,8 +507,8 @@
   "removeTunService": "حذف سرویس TUN",
   "removeTunServiceHint": "سرویس سیستمی که حالت TUN از آن استفاده می‌کند حذف می‌شود. با انتخاب دوباره حالت TUN، دوباره نصب می‌شود.",
   "tunServiceRemoved": "سرویس TUN حذف شد.",
-  "tunInstallPrompt": "برای حالت TUN، سرویس Arman VPN باید نصب شود.",
-  "tunRemovePrompt": "برای حذف حالت TUN، سرویس Arman VPN باید حذف شود.",
+  "tunInstallPrompt": "برای حالت TUN، سرویس Minab VPN Plus باید نصب شود.",
+  "tunRemovePrompt": "برای حذف حالت TUN، سرویس Minab VPN Plus باید حذف شود.",
   "tunRemoveFailed": "حذف سرویس TUN ممکن نشد: {error}",
   "sectionTun": "تنظیمات TUN",
   "tunPrograms": "برنامه‌های بدون VPN",
