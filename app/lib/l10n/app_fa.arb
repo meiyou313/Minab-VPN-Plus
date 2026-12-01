@@ -452,8 +452,18 @@
   "failoverServersHint": "بعد از تست تاخیر، از مکان‌های بالا انتخاب کنید. برنامه به سالم‌ترین سرور با کمترین پینگ سوئیچ می‌کند.",
   "failoverTests": "تعداد تست برای تایید قطعی",
   "monitorWatching": "در حال پایش اتصال",
+  "monitorTesting": "در حال بررسی اتصال…",
+  "monitorReconnecting": "در حال اتصال دوباره به همان سرور…",
   "monitorStartHint": "پایش بعد از برقراری اتصال شروع می‌شود.",
   "monitorReconnected": "به همان سرور دوباره وصل شد",
+  "monitorSwitching": "در حال سوئیچ به {country}…",
+  "@monitorSwitching": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
   "monitorSwitchedTo": "به {country} سوئیچ شد",
   "@monitorSwitchedTo": {
     "placeholders": {

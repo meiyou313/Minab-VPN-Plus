@@ -492,7 +492,11 @@ class CoreStatus {
       noNetwork = _bool(j['no_network']),
       upstreamProxy = _str(j['upstream_proxy']),
       networkChangedAt = _time(j['network_changed_at']),
-      dataDir = _str(j['data_dir']);
+      dataDir = _str(j['data_dir']),
+      monitor = switch (_mapOrNull(j['monitor'])) {
+        final m? => MonitorStatus.fromJson(m),
+        null => null,
+      };
 
   final EngineState state;
   final ProxyInfo? proxy;
@@ -603,6 +607,7 @@ class CoreStatus {
   final String selection;
   final String selectionName;
   final String dataDir;
+  final MonitorStatus? monitor;
 
   int get totalAccounts => accountCounts['total'] ?? 0;
   int get readyAccounts => accountCounts[AccountStatus.ready] ?? 0;
@@ -714,4 +719,156 @@ class BackupImported {
 
   final int added;
   final int updated;
+}
+
+/// Configuration for automatic background monitoring (Smart Auto-Failover
+/// and Auto-Reconnect), owned by the Go core and persisted in config.json.
+class MonitorConfig {
+  const MonitorConfig({
+    this.smartFailoverEnabled = false,
+    this.failoverServers = const {},
+    this.failoverTestCounts = const {},
+    this.failoverIntervalSec = defaultIntervalSec,
+    this.autoReconnectEnabled = false,
+    this.autoReconnectIntervalSec = defaultIntervalSec,
+  });
+
+  factory MonitorConfig.fromJson(Map<String, Object?> j) {
+    final rawServers = j['failover_servers'] as List<Object?>? ?? const [];
+    final servers = {
+      for (final s in rawServers)
+        if (s is String && s.trim().isNotEmpty) s.trim().toLowerCase(),
+    };
+    final rawCounts = _map(j['failover_test_counts']);
+    final counts = <String, int>{
+      for (final e in rawCounts.entries)
+        if (e.value is num && e.key.trim().isNotEmpty)
+          e.key.trim().toLowerCase(): clampFailoverTests(
+            (e.value! as num).toInt(),
+          ),
+    };
+    final fSec = j['failover_interval_sec'];
+    final rSec = j['auto_reconnect_interval_sec'];
+    return MonitorConfig(
+      smartFailoverEnabled: _bool(j['smart_failover_enabled']),
+      failoverServers: servers,
+      failoverTestCounts: counts,
+      failoverIntervalSec: clampInterval(
+        fSec is num ? fSec.toInt() : defaultIntervalSec,
+      ),
+      autoReconnectEnabled: _bool(j['auto_reconnect_enabled']),
+      autoReconnectIntervalSec: clampInterval(
+        rSec is num ? rSec.toInt() : defaultIntervalSec,
+      ),
+    );
+  }
+
+  static const int minIntervalSec = 5;
+  static const int maxIntervalSec = 120;
+  static const int defaultIntervalSec = 30;
+  static const int minFailoverTests = 1;
+  static const int maxFailoverTests = 5;
+  static const int defaultFailoverTests = 2;
+
+  static int clampInterval(int sec) =>
+      sec <= 0 ? defaultIntervalSec : sec.clamp(minIntervalSec, maxIntervalSec);
+
+  static int clampFailoverTests(int n) =>
+      n.clamp(minFailoverTests, maxFailoverTests);
+
+  final bool smartFailoverEnabled;
+  final Set<String> failoverServers;
+  final Map<String, int> failoverTestCounts;
+  final int failoverIntervalSec;
+  final bool autoReconnectEnabled;
+  final int autoReconnectIntervalSec;
+
+  int failoverTestsFor(String code) => clampFailoverTests(
+    failoverTestCounts[code.toLowerCase()] ?? defaultFailoverTests,
+  );
+
+  bool get anyEnabled => smartFailoverEnabled || autoReconnectEnabled;
+
+  MonitorConfig copyWith({
+    bool? smartFailoverEnabled,
+    Set<String>? failoverServers,
+    Map<String, int>? failoverTestCounts,
+    int? failoverIntervalSec,
+    bool? autoReconnectEnabled,
+    int? autoReconnectIntervalSec,
+  }) => MonitorConfig(
+    smartFailoverEnabled: smartFailoverEnabled ?? this.smartFailoverEnabled,
+    failoverServers: failoverServers ?? this.failoverServers,
+    failoverTestCounts: failoverTestCounts ?? this.failoverTestCounts,
+    failoverIntervalSec: clampInterval(
+      failoverIntervalSec ?? this.failoverIntervalSec,
+    ),
+    autoReconnectEnabled: autoReconnectEnabled ?? this.autoReconnectEnabled,
+    autoReconnectIntervalSec: clampInterval(
+      autoReconnectIntervalSec ?? this.autoReconnectIntervalSec,
+    ),
+  );
+
+  Map<String, Object?> toJson() => {
+    'smart_failover_enabled': smartFailoverEnabled,
+    'failover_servers': failoverServers.toList()..sort(),
+    'failover_test_counts': {
+      for (final e in failoverTestCounts.entries)
+        e.key.toLowerCase(): clampFailoverTests(e.value),
+    },
+    'failover_interval_sec': clampInterval(failoverIntervalSec),
+    'auto_reconnect_enabled': autoReconnectEnabled,
+    'auto_reconnect_interval_sec': clampInterval(autoReconnectIntervalSec),
+  };
+}
+
+/// Live state of the background monitor from `GET /api/status` and
+/// `PUT /api/monitor`.
+class MonitorStatus {
+  const MonitorStatus({
+    this.active = false,
+    this.status = '',
+    this.switchedTo = '',
+    this.lastCheckAt,
+    this.lastActionAt,
+    this.currentFailures = 0,
+    this.pings = const {},
+    this.config = const MonitorConfig(),
+  });
+
+  factory MonitorStatus.fromJson(Map<String, Object?> j) {
+    final rawPings = _map(j['pings']);
+    final pings = <String, int>{
+      for (final e in rawPings.entries)
+        if (e.value is num)
+          e.key.trim().toLowerCase(): (e.value! as num).toInt(),
+    };
+    return MonitorStatus(
+      active: _bool(j['active']),
+      status: _str(j['status']),
+      switchedTo: _str(j['switched_to']),
+      lastCheckAt: _time(j['last_check_at']),
+      lastActionAt: _time(j['last_action_at']),
+      currentFailures: _int(j['current_failures']),
+      pings: pings,
+      config: switch (_mapOrNull(j['config'])) {
+        final c? => MonitorConfig.fromJson(c),
+        null => const MonitorConfig(),
+      },
+    );
+  }
+
+  final bool active;
+  final String status;
+  final String switchedTo;
+  final DateTime? lastCheckAt;
+  final DateTime? lastActionAt;
+  final int currentFailures;
+  final Map<String, int> pings;
+  final MonitorConfig config;
+
+  int? pingMsFor(String code) {
+    final v = pings[code.toLowerCase()];
+    return v != null && v > 0 ? v : null;
+  }
 }

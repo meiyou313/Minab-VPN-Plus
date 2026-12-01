@@ -28,7 +28,7 @@ if ($AppVersion) { $version = $AppVersion }
 
 # The install folder, from the Setup's uninstall entry (AppId in
 # app\windows\installer\minab-vpn-plus.iss).
-$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F3A2C1E-9B4D-4E7A-8C21-5D0F7B9E4A63}_is1'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B8C4F291-7E12-4A6D-93E0-4D7A518C2F19}_is1'
 $dir = (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue).InstallLocation
 if (-not $dir) { throw 'Minab VPN Plus is not installed for this user; run the Setup once' }
 $dir = $dir.TrimEnd('\')

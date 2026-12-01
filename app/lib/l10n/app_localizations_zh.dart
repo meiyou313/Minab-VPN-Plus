@@ -1509,6 +1509,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get monitorWatching => 'Watching the connection';
 
   @override
+  String get monitorTesting => 'Checking connection…';
+
+  @override
+  String get monitorReconnecting => 'Reconnecting to the same server…';
+
+  @override
   String get monitorStartHint => 'Monitoring starts once connected.';
 
   @override
@@ -1520,6 +1526,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String monitorInterval(int seconds) {
     return 'Check every $seconds seconds';
+  }
+
+  @override
+  String monitorSwitching(String country) {
+    return 'Switching to $country…';
   }
 
   @override
@@ -3327,6 +3338,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get monitorWatching => 'Watching the connection';
 
   @override
+  String get monitorTesting => 'Checking connection…';
+
+  @override
+  String get monitorReconnecting => 'Reconnecting to the same server…';
+
+  @override
   String get monitorStartHint => 'Monitoring starts once connected.';
 
   @override
@@ -3338,6 +3355,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String monitorInterval(int seconds) {
     return 'Check every $seconds seconds';
+  }
+
+  @override
+  String monitorSwitching(String country) {
+    return 'Switching to $country…';
   }
 
   @override

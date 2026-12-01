@@ -1,6 +1,6 @@
 <div align="center">
 
-**🇺🇸 English** &nbsp;/&nbsp; [🇨🇳 简体中文](docs/readme/README_zh.md) &nbsp;/&nbsp; [🇷🇺 Русский](docs/readme/README_ru.md) &nbsp;/&nbsp; [🇮🇷 فارسی](docs/readme/README_fa.md)
+**🇺🇸 English** &nbsp;/&nbsp; [🇮🇷 فارسی](docs/readme/README_fa.md)
 
 </div>
 <br>
@@ -9,9 +9,7 @@
 
 <h1 align="center">Minab VPN Plus</h1>
 
-<p align="center"><b>Unofficial project.</b> Minab VPN Plus is an independent project. It is not made, owned, sponsored, or endorsed by Mozilla, and is not affiliated with Mozilla in any way. See the <a href="#disclaimer">disclaimer</a>.</p>
-
-> **Fork notice:** Minab VPN Plus is a rebranded fork of [Arman VPN](https://github.com/armanlife/arman-vpn-client) (GPLv3), with new Smart Auto-Failover and Auto-Reconnect features in the Location page. The original project and its license are preserved in this repository (see `LICENSE`); this fork is built for **Android and Windows only**.
+> **Source attribution:** Based on [armanlife/arman-vpn-client](https://github.com/armanlife/arman-vpn-client) (GPLv3).
 
 <div align="center">
 
@@ -21,55 +19,34 @@
 
 </div>
 
-## What is Minab VPN Plus?
+## Overview
 
-**Minab VPN Plus** is a free, open-source VPN that works with a Firefox Account. It carries your internet traffic through Mozilla's servers, on **Fastly**'s infrastructure, over secure **HTTP/1.1, HTTP/2, and HTTP/3** tunnels.
+**Minab VPN Plus** is an open-source VPN client for **Android**, **Android TV**, and **Windows** built on a shared Go core and Flutter UI. It routes traffic over secure HTTP/1.1, HTTP/2, and HTTP/3 tunnels with multi-account management, real-delay server testing, smart routing, and automatic background connection recovery.
 
-For **Android, Windows, macOS, and Linux**; completely free, with no ads.
+## Location Monitoring Features (Smart Auto-Failover & Auto-Reconnect)
 
-<p align="center"><a href="https://raw.githubusercontent.com/meiyou313/Minab-VPN-Plus/main/docs/screenshots/main.webp" target="_blank"><img src="docs/screenshots/main.webp" width="720" alt="Minab VPN Plus"></a></p>
+Both monitoring options live side by side in the **Location** screen and run directly inside the Go core service, so they continue working across page switches and in the background on Android (including when the screen is off):
 
-## 🚀 Main features
+- **Smart Auto-Failover**
+  - Select multiple candidate countries from the server list after running a Real Delay test.
+  - Set a check interval between **5 seconds and 2 minutes**.
+  - Configure the **confirmation test count per server** (`1` to `5`, default `2`) so a brief hiccup does not cause an unnecessary switch.
+  - Periodically runs a real connection test on the active tunnel while concurrently refreshing live Real Delay pings for all selected failover servers.
+  - When an outage is confirmed, automatically rotates to the healthy selected server with the **lowest live ping**.
+- **Auto-Reconnect**
+  - Independent toggle and check interval (**5 seconds to 2 minutes**).
+  - Periodically runs real connection tests on the connected tunnel and confirms outages with **2 quick consecutive failed tests**.
+  - Quickly resets the active tunnel and reconnects to the **exact same server**.
+- **Working Together**
+  - When both Smart Auto-Failover and Auto-Reconnect are enabled, a confirmed outage first tries reconnecting to the same server and verifies it; if that still fails, it immediately uses fresh background pings to switch to the lowest-ping healthy failover server.
 
-✈️ Cross-platform: Android, Windows, macOS, and Linux
+## Additional Features
 
-📺 Android TV: works with the remote control
-
-⭐ Very easy to use, with a simple interface
-
-🆓 Free: 50 GB a month for every Firefox Account
-
-🌐 Mozilla's servers: choose a country with a ping test, or let the app pick the best server
-
-⚡ Fast, stable connections over HTTP/1.1, HTTP/2, and HTTP/3
-
-🦊 Looks like Firefox: connections to Mozilla start with Firefox's own TLS fingerprint (uTLS)
-
-🔀 Smart routing (split tunneling): choose the sites and apps that skip the VPN
-
-🧱 If your network blocks the connection: TLS fragmentation, upstream SOCKS5 proxy, and a [relay server](docs/relay/README.md)
-
-💾 Backup and import: your accounts and settings in one file, for another device or a server
-
-⚙️ Advanced connection options: IPv4, IPv6, or dual-stack, and a custom MTU
-
-🔒 Encrypted DNS (DNS over HTTPS)
-
-🌍 15 languages, including English, Persian, Chinese, and Russian
-
-🌙 Light and dark themes
-
-🛡 Open source, secure, and community-driven
-
-🔄 Automatic updates
-
-## 📸 Screenshots
-
-<p align="center">
-<img src="docs/screenshots/phone_01.webp" width="240" alt="Home">&nbsp;&nbsp;
-<img src="docs/screenshots/phone_02.webp" width="240" alt="Servers">&nbsp;&nbsp;
-<img src="docs/screenshots/phone_03.webp" width="240" alt="Settings">
-</p>
+- **Platforms:** Android, Android TV (remote-friendly), and Windows (System Proxy, Proxy-only, and TUN mode).
+- **Multi-account rotation:** Store multiple Firefox Accounts and switch automatically before hitting quota limits.
+- **Smart routing:** Per-app proxy on Android, per-program bypass in Windows TUN mode, and custom domain/IP rules.
+- **Network resilience:** TLS fragmentation, upstream SOCKS5 support, encrypted DNS (DoH), and [relay support](docs/relay/README.md).
+- **Backup & languages:** Export/import encrypted account and configuration backups; full English and Persian (RTL) support plus 13 additional UI languages.
 
 ## 📥 Download
 
@@ -86,112 +63,13 @@ For **Android, Windows, macOS, and Linux**; completely free, with no ads.
 
 **Which file should I download?**
 
-- **Android:** if you are not sure, take **Universal**; it installs on every phone. **ARMv8** is for most of today's phones and is smaller.
-- **Windows:** **Setup** is a normal installer; **Portable** needs no install and runs from any folder.
-- **macOS / Linux:** not built by this fork (Android and Windows only).
+- **Android / Android TV:** Choose **Universal** if unsure (works on all devices), or **ARMv8** for smaller APKs on modern phones.
+- **Windows:** Choose **Setup** for a normal Windows installer, or **Portable** to run from any folder without installation.
 
-## 💻 Install and update on Linux and macOS
+## Cloud Builds (GitHub Actions)
 
-> Windows and Android users don't need this section: take the installer from the "Download" table above.
+Every push builds and runs Go and Flutter unit/widget tests in GitHub Actions (`.github/workflows/build.yml`). Release packages for Android (`APK`) and Windows (`Setup` + `Portable ZIP`) are built directly in the cloud via **Run workflow** or a `v*` release tag.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/meiyou313/Minab-VPN-Plus/main/install.sh | bash
-```
+## License
 
-### 🌐 Web panel
-
-For Linux servers, Minab VPN Plus has a **web panel** that opens in any browser and has everything the app has: managing accounts and data, choosing a server and testing delay, the connection test, the live log, and every setting.
-
-<p align="center"><img src="docs/screenshots/web.webp" width="720" alt="Web panel"></p>
-
-- **Panel address:** `http://SERVER-IP:10820/app/`, with a username and password. The exact address is shown at the end of the install.
-- **Proxy:** SOCKS5 and HTTP on port `10810`, with a username and password of its own.
-
-### ⌨️ Managing from the terminal
-
-On the server, run `sudo minab-vpn-plus` to open the management menu:
-
-```text
-$ sudo minab-vpn-plus
-
-  Minab VPN Plus
-  ────────────────────────────────────────────────────────────────────────────
-    Service     ● running
-    Autostart   on
-  ────────────────────────────────────────────────────────────────────────────
-   0) Exit
-  ────────────────────────────────────────────────────────────────────────────
-   1) Update                                   minab-vpn-plus update
-   2) Uninstall                                minab-vpn-plus uninstall
-  ────────────────────────────────────────────────────────────────────────────
-   3) Set panel login                          minab-vpn-plus panel
-   4) View panel info                          minab-vpn-plus panel-info
-  ────────────────────────────────────────────────────────────────────────────
-   5) Status                                   minab-vpn-plus status
-   6) Start                                    minab-vpn-plus start
-   7) Stop                                     minab-vpn-plus stop
-   8) Restart                                  minab-vpn-plus restart
-   9) Show the log                             minab-vpn-plus logs
-  ────────────────────────────────────────────────────────────────────────────
-  10) Enable autostart                         minab-vpn-plus enable
-  11) Disable autostart                        minab-vpn-plus disable
-  ────────────────────────────────────────────────────────────────────────────
-  12) Add a Firefox Account                    minab-vpn-plus add-account
-  13) List the accounts                        minab-vpn-plus list-accounts
-  ────────────────────────────────────────────────────────────────────────────
-  Enter a number [0-13]:
-```
-
-## OpenWrt routers
-
-To install on an OpenWrt router, see the [OpenWrt guide](docs/OPENWRT.md).
-
-## Docker
-
-The Linux core (the proxy and the web panel) is also a container image. A release tag `vX.Y.Z`, the same tag as the downloads above, publishes `ghcr.io/<owner>/<repository>:<version>`, plus the `v` form, the major and minor, and `latest`. The owner and repository are the GitHub repository that runs the workflow. The example uses the upstream name.
-
-```bash
-docker run -d --name minab-vpn-plus --restart unless-stopped \
-  -p 10820:10820 -p 127.0.0.1:10810:10810 \
-  -v minab-vpn-plus:/var/lib/minab-vpn-plus \
-  ghcr.io/meiyou313/Minab-VPN-Plus:latest
-```
-
-The first start prints a panel login and a proxy login. Accounts and settings stay in the `minab-vpn-plus` volume. See the [Docker guide](docs/DOCKER.md).
-
-## Known limitations
-
-<details>
-<summary>What Mozilla's servers do not carry</summary>
-
-- **TCP:** ports 80, 443, 8080, and 8443 only. Other ports, such as mail (25, 465, 587, 993) and SSH (22), are refused. Git over SSH to GitHub is the exception: it goes through port 443 by itself.
-- **UDP:** ports 80, 443, 3478, 8080, 8443, and 49152-65534 only. Calls and games on other ports do not go through. Browsers and most apps work normally.
-
-</details>
-
-## Special thanks
-
-Our sincere thanks to **Mozilla** and **Fastly**. Mozilla has always stood for a free, open, and private internet, and Fastly's fast and reliable network reaches people all over the world. This project stands on their work, and we are deeply grateful for it. Neither is involved in this project; see the [disclaimer](#disclaimer).
-
-## Acknowledgements
-
-Minab VPN Plus is built on the work of these open-source projects:
-
-- [Flutter](https://flutter.dev)
-- [Go](https://go.dev)
-- [quic-go](https://github.com/quic-go/quic-go)
-- [uTLS](https://github.com/refraction-networking/utls)
-- [sing-tun](https://github.com/SagerNet/sing-tun)
-- [gVisor](https://gvisor.dev)
-- [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel)
-- [Iran-v2ray-rules](https://github.com/Chocolate4U/Iran-v2ray-rules)
-- [v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat)
-- [iran-hosted-domains](https://github.com/bootmortis/iran-hosted-domains)
-
-Thanks also to everyone who has contributed to this project, by reporting a problem, testing a build, sharing an idea, or helping other users.
-
-## Disclaimer
-
-This app is an independent, unofficial client, made and maintained by its own developer. It is not a Mozilla product: Mozilla did not make it, does not own, sponsor, or endorse it, and has no part in its development or support. Questions and problems about the app belong in this repository, not with Mozilla.
-
-You sign in with your own Mozilla account. The account's terms, data limit, and availability are set by Mozilla. Your password and sign-in tokens stay on your device.
+Licensed under [GPLv3](LICENSE). Minab VPN Plus is an independent, unofficial client and is not affiliated with or endorsed by Mozilla.

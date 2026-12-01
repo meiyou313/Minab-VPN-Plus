@@ -59,9 +59,17 @@ class _ServersPageState extends State<ServersPage> {
   /// answer only an account's pass), so the page says to add one instead.
   bool get _noAccounts => _core.status?.totalAccounts == 0;
 
+  String? _lastStatusSelection;
+  MonitorConfig? _draftMonitor;
+  bool _migratedLegacyMonitor = false;
+
   @override
   void initState() {
     super.initState();
+    _lastStatusSelection = _core.status?.selection;
+    if (_lastStatusSelection != null) {
+      _country = _lastStatusSelection!;
+    }
     _core.addListener(_onCoreChanged);
     _load();
   }
@@ -69,38 +77,77 @@ class _ServersPageState extends State<ServersPage> {
   @override
   void dispose() {
     _core.removeListener(_onCoreChanged);
-    _core.stopMonitoring();
     _run?.cancel();
     super.dispose();
   }
 
-  /// The core's status changed (its 2-second poll): arm the background
-  /// monitoring once the proxy is connected, and stop it when it is not.
-  /// The monitor itself also stops on a manual disconnect
-  /// (CoreController.setOn).
-  String _lastMonitorStatus = '';
-
   void _onCoreChanged() {
-    _syncMonitoring();
-    final s = _core.monitoringStatus;
-    if (s != _lastMonitorStatus) {
-      _lastMonitorStatus = s;
-      if (mounted) setState(() {});
+    if (!mounted) return;
+    final sel = _core.status?.selection;
+    if (sel != null &&
+        sel.toLowerCase() != (_lastStatusSelection ?? '').toLowerCase()) {
+      _lastStatusSelection = sel;
+      if (_busy == null) _country = sel;
+    }
+    _maybeMigrateLegacyMonitor();
+    setState(() {});
+  }
+
+  MonitorConfig get _monitorConfig =>
+      _draftMonitor ?? _core.monitor?.config ?? _legacyConfigFromSettings();
+
+  MonitorConfig _legacyConfigFromSettings() => MonitorConfig(
+    smartFailoverEnabled: widget.settings.smartFailoverEnabled,
+    failoverServers: {...widget.settings.failoverServers},
+    failoverTestCounts: {...widget.settings.failoverTestCounts},
+    failoverIntervalSec: widget.settings.failoverIntervalSec,
+    autoReconnectEnabled: widget.settings.autoReconnectEnabled,
+    autoReconnectIntervalSec: widget.settings.autoReconnectIntervalSec,
+  );
+
+  void _maybeMigrateLegacyMonitor() {
+    if (_migratedLegacyMonitor) return;
+    final coreMonitor = _core.monitor;
+    if (coreMonitor == null) return;
+    _migratedLegacyMonitor = true;
+    final c = coreMonitor.config;
+    final coreIsDefault =
+        !c.anyEnabled &&
+        c.failoverServers.isEmpty &&
+        c.failoverTestCounts.isEmpty &&
+        c.failoverIntervalSec == MonitorConfig.defaultIntervalSec &&
+        c.autoReconnectIntervalSec == MonitorConfig.defaultIntervalSec;
+    if (!coreIsDefault) return;
+    final s = widget.settings;
+    final legacyHasChoices =
+        s.smartFailoverEnabled ||
+        s.autoReconnectEnabled ||
+        s.failoverServers.isNotEmpty ||
+        s.failoverTestCounts.isNotEmpty ||
+        s.failoverIntervalSec != MonitorConfig.defaultIntervalSec ||
+        s.autoReconnectIntervalSec != MonitorConfig.defaultIntervalSec;
+    if (legacyHasChoices) {
+      unawaited(_saveMonitor(_legacyConfigFromSettings()));
     }
   }
 
-  void _syncMonitoring() {
-    final s = _core.status;
-    final enabled =
-        widget.settings.smartFailoverEnabled ||
-        widget.settings.autoReconnectEnabled;
-    final connected =
-        s != null && s.proxyOn && s.state.phase == Phase.running;
-    if (enabled && connected) {
-      if (!_core.monitoringActive) _core.startMonitoring(widget.settings);
-    } else if (!connected) {
-      if (_core.monitoringActive) _core.stopMonitoring();
-    }
+  Future<void> _saveMonitor(MonitorConfig next) {
+    setState(() => _draftMonitor = next);
+    widget.settings.update(
+      smartFailoverEnabled: next.smartFailoverEnabled,
+      failoverServers: next.failoverServers,
+      failoverTestCounts: next.failoverTestCounts,
+      failoverIntervalSec: next.failoverIntervalSec,
+      autoReconnectEnabled: next.autoReconnectEnabled,
+      autoReconnectIntervalSec: next.autoReconnectIntervalSec,
+    );
+    return runShowingErrors(context, () => _core.setMonitor(next)).whenComplete(
+      () {
+        if (mounted && identical(_draftMonitor, next)) {
+          setState(() => _draftMonitor = null);
+        }
+      },
+    );
   }
 
   Future<void> _load() async {
@@ -113,10 +160,10 @@ class _ServersPageState extends State<ServersPage> {
         _pingedAt = list.pingedAt;
         if (config['proxy'] case {'country': final String country}) {
           _country = country;
+          _lastStatusSelection = _core.status?.selection ?? country;
         }
       });
-      _core.noteCurrentCountry(_country);
-      _syncMonitoring();
+      _maybeMigrateLegacyMonitor();
       // Delays measured a while ago, or never: measured again at once (the
       // core does it also while the proxy is off).
       final at = _pingedAt;
@@ -145,7 +192,7 @@ class _ServersPageState extends State<ServersPage> {
       _busy = null;
       if (ok) {
         _country = country;
-        _core.noteCurrentCountry(country);
+        _lastStatusSelection = country;
       }
     });
   }
@@ -278,7 +325,8 @@ class _ServersPageState extends State<ServersPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final settings = widget.settings;
+    final monitorStatus = _core.monitor;
+    final monitorConfig = _monitorConfig;
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -405,9 +453,8 @@ class _ServersPageState extends State<ServersPage> {
                 ),
             ],
           ),
-        // Minab VPN Plus: automatic monitoring. Both features live here,
-        // side by side, each with its own switch and interval; either can
-        // run alone or both together (CoreController coordinates them).
+        // Minab VPN Plus: automatic background monitoring owned by the Go
+        // core, so it runs across page switches and when the screen turns off.
         const SizedBox(height: 20),
         _SectionHeader(title: l.autoMonitorSection),
         Card(
@@ -421,23 +468,25 @@ class _ServersPageState extends State<ServersPage> {
                 _monitorRow(
                   title: l.smartFailover,
                   subtitle: l.smartFailoverHint,
-                  value: settings.smartFailoverEnabled,
-                  onChanged: (v) {
-                    settings.update(smartFailoverEnabled: v);
-                    _syncMonitoring();
-                    setState(() {});
-                  },
+                  value: monitorConfig.smartFailoverEnabled,
+                  onChanged: (v) => unawaited(
+                    _saveMonitor(monitorConfig.copyWith(smartFailoverEnabled: v)),
+                  ),
                 ),
-                if (settings.smartFailoverEnabled) ...[
+                if (monitorConfig.smartFailoverEnabled) ...[
                   _intervalSlider(
                     seconds:
-                        _failoverIntervalDraft ?? settings.failoverIntervalSec,
+                        _failoverIntervalDraft ??
+                        monitorConfig.failoverIntervalSec,
                     onChanged: (v) =>
                         setState(() => _failoverIntervalDraft = v),
                     onChangeEnd: (v) {
                       _failoverIntervalDraft = null;
-                      settings.update(failoverIntervalSec: v);
-                      setState(() {});
+                      unawaited(
+                        _saveMonitor(
+                          monitorConfig.copyWith(failoverIntervalSec: v),
+                        ),
+                      );
                     },
                   ),
                   const SizedBox(height: 4),
@@ -450,34 +499,38 @@ class _ServersPageState extends State<ServersPage> {
                   Text(l.failoverServersHint, style: muted),
                   const SizedBox(height: 4),
                   for (final loc in countries)
-                    _failoverServerRow(l, loc, settings),
+                    _failoverServerRow(l, loc, monitorConfig, monitorStatus),
                 ],
                 const Divider(height: 16),
                 _monitorRow(
                   title: l.autoReconnect,
                   subtitle: l.autoReconnectHint,
-                  value: settings.autoReconnectEnabled,
-                  onChanged: (v) {
-                    settings.update(autoReconnectEnabled: v);
-                    _syncMonitoring();
-                    setState(() {});
-                  },
+                  value: monitorConfig.autoReconnectEnabled,
+                  onChanged: (v) => unawaited(
+                    _saveMonitor(monitorConfig.copyWith(autoReconnectEnabled: v)),
+                  ),
                 ),
-                if (settings.autoReconnectEnabled)
+                if (monitorConfig.autoReconnectEnabled)
                   _intervalSlider(
                     seconds:
                         _reconnectIntervalDraft ??
-                        settings.autoReconnectIntervalSec,
+                        monitorConfig.autoReconnectIntervalSec,
                     onChanged: (v) =>
                         setState(() => _reconnectIntervalDraft = v),
                     onChangeEnd: (v) {
                       _reconnectIntervalDraft = null;
-                      settings.update(autoReconnectIntervalSec: v);
-                      setState(() {});
+                      unawaited(
+                        _saveMonitor(
+                          monitorConfig.copyWith(autoReconnectIntervalSec: v),
+                        ),
+                      );
                     },
                   ),
                 const SizedBox(height: 4),
-                Text(_monitorStatusText(l), style: muted),
+                Text(
+                  _monitorStatusText(l, monitorConfig, monitorStatus),
+                  style: muted,
+                ),
                 const SizedBox(height: 6),
               ],
             ),
@@ -540,13 +593,15 @@ class _ServersPageState extends State<ServersPage> {
       children: [
         Text(l.monitorInterval(seconds)),
         Slider(
-          value: seconds.toDouble(),
-          min: AppSettings.minMonitorIntervalSec.toDouble(),
-          max: AppSettings.maxMonitorIntervalSec.toDouble(),
+          value: seconds.toDouble().clamp(
+            MonitorConfig.minIntervalSec.toDouble(),
+            MonitorConfig.maxIntervalSec.toDouble(),
+          ),
+          min: MonitorConfig.minIntervalSec.toDouble(),
+          max: MonitorConfig.maxIntervalSec.toDouble(),
           divisions:
-              (AppSettings.maxMonitorIntervalSec -
-                      AppSettings.minMonitorIntervalSec) ~/
-                  5,
+              (MonitorConfig.maxIntervalSec - MonitorConfig.minIntervalSec) ~/
+              5,
           label: l.monitorInterval(seconds),
           onChanged: (v) => onChanged(v.round()),
           onChangeEnd: (v) => onChangeEnd(v.round()),
@@ -555,95 +610,152 @@ class _ServersPageState extends State<ServersPage> {
     );
   }
 
-  /// One failover candidate: a checkbox, its flag and delay, and — once
-  /// picked — how many failed tests confirm it is down (1–5, default 2).
+  /// One failover candidate: country checkbox, flag, name, and live real
+  /// delay on row 1, plus per-server confirmation test count (- count +) on
+  /// a compact second row when picked so narrow phone screens never overflow.
   Widget _failoverServerRow(
     AppLocalizations l,
     Location loc,
-    AppSettings settings,
+    MonitorConfig config,
+    MonitorStatus? monitorStatus,
   ) {
     final code = loc.code.toLowerCase();
-    final selected = settings.failoverServers.contains(code);
-    final count = settings.failoverTestsFor(code);
+    final selected = config.failoverServers.contains(code);
+    final count = config.failoverTestsFor(code);
     final theme = Theme.of(context);
-    return Row(
+    final livePing = monitorStatus?.pings[code];
+    final displayLoc = livePing != null
+        ? Location.fromJson({
+            'code': loc.code,
+            'name': loc.name,
+            'city': loc.city,
+            'server': loc.server,
+            'recommended': loc.recommended,
+            'ping_ms': livePing > 0 ? livePing : 0,
+            'ping_error': livePing < 0 ? 'timeout' : '',
+          })
+        : loc;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Checkbox(
-          value: selected,
-          onChanged: (v) {
-            final servers = {...settings.failoverServers};
-            if (v == true) {
-              servers.add(code);
-            } else {
-              servers.remove(code);
-            }
-            settings.update(failoverServers: servers);
-            setState(() {});
-          },
+        Row(
+          children: [
+            Checkbox(
+              value: selected,
+              onChanged: (v) {
+                final servers = {...config.failoverServers};
+                if (v == true) {
+                  servers.add(code);
+                } else {
+                  servers.remove(code);
+                }
+                unawaited(_saveMonitor(config.copyWith(failoverServers: servers)));
+              },
+            ),
+            CountryFlag(code: loc.code, width: 28),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                locationName(l, loc.code, loc.name),
+                style: theme.textTheme.titleSmall,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            _Delay(location: displayLoc, testing: _pending.contains(loc.code)),
+          ],
         ),
-        CountryFlag(code: loc.code, width: 30),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            locationName(l, loc.code, loc.name),
-            style: theme.textTheme.titleSmall,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        _Delay(location: loc, testing: _pending.contains(loc.code)),
-        if (selected) ...[
-          const SizedBox(width: 8),
-          Text(l.failoverTests, style: theme.textTheme.bodySmall),
-          IconButton(
-            icon: const Icon(Icons.remove_rounded),
-            tooltip: l.failoverTests,
-            onPressed: count > 1
-                ? () => _setFailoverTests(code, count - 1)
-                : null,
-          ),
-          Text(
-            '$count',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+        if (selected)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(44, 0, 4, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l.failoverTests,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.remove_rounded, size: 18),
+                  tooltip: l.failoverTests,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: count > MonitorConfig.minFailoverTests
+                      ? () => _setFailoverTests(config, code, count - 1)
+                      : null,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    '$count',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  tooltip: l.failoverTests,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: count < MonitorConfig.maxFailoverTests
+                      ? () => _setFailoverTests(config, code, count + 1)
+                      : null,
+                ),
+              ],
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.add_rounded),
-            tooltip: l.failoverTests,
-            onPressed: count < 5
-                ? () => _setFailoverTests(code, count + 1)
-                : null,
-          ),
-        ],
       ],
     );
   }
 
-  void _setFailoverTests(String code, int count) {
-    final counts = {...widget.settings.failoverTestCounts};
-    counts[code.toLowerCase()] = AppSettings.clampFailoverTests(count);
-    widget.settings.update(failoverTestCounts: counts);
-    setState(() {});
+  void _setFailoverTests(MonitorConfig config, String code, int count) {
+    final counts = {...config.failoverTestCounts};
+    counts[code.toLowerCase()] = MonitorConfig.clampFailoverTests(count);
+    unawaited(_saveMonitor(config.copyWith(failoverTestCounts: counts)));
   }
 
-  /// What the monitor is doing, in the user's language.
-  String _monitorStatusText(AppLocalizations l) {
-    final st = _core.monitoringStatus;
-    if (st == 'reconnected') return l.monitorReconnected;
-    if (st == 'reconnectFailedNoHealthyServer') {
-      return l.monitorNoHealthyServer;
-    }
-    if (st.startsWith('switchedTo:')) {
-      final code = st.substring('switchedTo:'.length);
-      final loc = (_locations ?? const <Location>[])
-          .where((x) => x.code.toLowerCase() == code)
-          .firstOrNull;
-      return l.monitorSwitchedTo(
-        loc == null ? code.toUpperCase() : locationName(l, loc.code, loc.name),
-      );
-    }
-    if (_core.monitoringActive) return l.monitorWatching;
-    return l.monitorStartHint;
+  String _countryLabel(AppLocalizations l, String code) {
+    final lower = code.toLowerCase();
+    final loc = (_locations ?? const <Location>[])
+        .where((x) => x.code.toLowerCase() == lower)
+        .firstOrNull;
+    return loc == null
+        ? code.toUpperCase()
+        : locationName(l, loc.code, loc.name);
+  }
+
+  /// What the core's monitor is doing, in the user's language.
+  String _monitorStatusText(
+    AppLocalizations l,
+    MonitorConfig config,
+    MonitorStatus? m,
+  ) {
+    final s = _core.status;
+    final connected =
+        s != null && s.proxyOn && s.state.phase == Phase.running;
+    if (!config.anyEnabled || !connected) return l.monitorStartHint;
+    return switch (m?.status ?? '') {
+      'testing' => l.monitorTesting,
+      'reconnecting' => l.monitorReconnecting,
+      'reconnected' => l.monitorReconnected,
+      'switching' => l.monitorSwitching(_countryLabel(l, m!.switchedTo)),
+      'switched' => l.monitorSwitchedTo(_countryLabel(l, m!.switchedTo)),
+      'no_healthy_server' => l.monitorNoHealthyServer,
+      _ => l.monitorWatching,
+    };
   }
 
   /// A location's second line: its city when it says more than the

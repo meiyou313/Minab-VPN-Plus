@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minab_vpn_plus/core/core_api.dart';
+import 'package:minab_vpn_plus/core/models.dart';
 
 void main() {
   group('CoreApi', () {
@@ -111,6 +112,17 @@ void main() {
             },
           ),
           ('POST', '/api/backup/import') => (200, {'added': 1, 'updated': 1}),
+          ('PUT', '/api/monitor') => (
+            200,
+            {
+              'active': true,
+              'status': 'watching',
+              'switched_to': 'NL',
+              'current_failures': 1,
+              'pings': {'de': 62, 'nl': 140},
+              'config': jsonDecode(body),
+            },
+          ),
           ('POST', '/api/test') => (409, {'error': 'the proxy is not running'}),
           _ => (404, {'error': 'not found'}),
         };
@@ -258,6 +270,36 @@ void main() {
               .having((e) => e.message, 'message', 'the proxy is not running'),
         ),
       );
+    });
+
+    test('puts /api/monitor JSON with token and parses MonitorStatus', () async {
+      final status = await api.setMonitor(
+        const MonitorConfig(
+          smartFailoverEnabled: true,
+          failoverServers: {'DE', 'nl'},
+          failoverTestCounts: {'DE': 3},
+          failoverIntervalSec: 15,
+          autoReconnectEnabled: true,
+          autoReconnectIntervalSec: 10,
+        ),
+      );
+      expect(seen['token'], 'secret-token');
+      expect(seen['type'], 'application/json');
+      expect(jsonDecode(seen['body'] as String), {
+        'smart_failover_enabled': true,
+        'failover_servers': ['DE', 'nl'],
+        'failover_test_counts': {'de': 3},
+        'failover_interval_sec': 15,
+        'auto_reconnect_enabled': true,
+        'auto_reconnect_interval_sec': 10,
+      });
+      expect(status.active, isTrue);
+      expect(status.status, 'watching');
+      expect(status.switchedTo, 'NL');
+      expect(status.currentFailures, 1);
+      expect(status.pingMsFor('de'), 62);
+      expect(status.config.failoverServers, {'de', 'nl'});
+      expect(status.config.failoverTestsFor('de'), 3);
     });
 
     test('reports a missing core as CoreUnavailable', () async {

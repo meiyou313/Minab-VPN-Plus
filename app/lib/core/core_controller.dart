@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../app_settings.dart';
 import 'core_api.dart';
 import 'remote_flags.dart';
 import 'models.dart';
@@ -259,9 +258,6 @@ class CoreController extends ChangeNotifier {
       }
     } finally {
       switchingProxy = false;
-      // A manual disconnect stops the background monitoring cleanly; a
-      // disconnect inside a recovery keeps it (see [_inRecovery]).
-      if (!on && !_inRecovery) stopMonitoring();
     }
   });
 
@@ -360,17 +356,16 @@ class CoreController extends ChangeNotifier {
 
   /// Chooses the location (a country code, `fastest`, or empty for the
   /// recommended one); the proxy restarts on it.
-  Future<void> setLocation(String country) {
-    _currentCountry = country;
-    return _act(() => _require().setLocation(country));
-  }
+  Future<void> setLocation(String country) =>
+      _act(() => _require().setLocation(country));
 
-  /// The location the Servers page read from the core's config, so the
-  /// monitor knows which server is "the current one" before the user
-  /// picks another.
-  void noteCurrentCountry(String country) {
-    _currentCountry = country;
-  }
+  /// The Go core's background monitor status and settings.
+  MonitorStatus? get monitor => status?.monitor;
+
+  /// Updates the background Smart Auto-Failover and Auto-Reconnect settings
+  /// in the core (`PUT /api/monitor`).
+  Future<void> setMonitor(MonitorConfig config) =>
+      _act(() => _require().setMonitor(config));
 
   /// Stops polling, before the app quits.
   void stopPolling() {
@@ -530,367 +525,6 @@ class CoreController extends ChangeNotifier {
   bool _cameToFront = false;
   bool _measuringDelay = false;
 
-  // --- Minab VPN Plus: automatic monitoring (ServersPage) ---------------
-  // Smart Auto-Failover + Auto-Reconnect. One owner (this controller), one
-  // timer, one guard: a 1-second tick checks whether either feature is due
-  // and runs at most one cycle at a time. A cycle only starts while the
-  // proxy is on and the phase is running; a manual disconnect
-  // ([setOn(false)]) stops the timer and cancels the running ping stream.
-  // [_monitorRunId] is bumped on every start/stop, so a cycle that was
-  // overtaken by a stop finds its awaits stale and does nothing after them.
-
-  AppSettings? _monitorSettings;
-  Timer? _monitorTimer;
-
-  /// Bumped whenever monitoring starts or stops; a cycle checks it after
-  /// every await.
-  int _monitorRunId = 0;
-
-  /// A cycle (ping round, connection test, or recovery) is running.
-  bool _monitoringBusy = false;
-
-  /// A recovery is disconnecting/reconnecting on purpose: [setOn(false)]
-  /// must not stop the monitoring then.
-  bool _inRecovery = false;
-
-  /// The running background ping stream, cancelled by [stopMonitoring].
-  StreamSubscription<PingEvent>? _monitorPingSub;
-
-  DateTime? _lastFailoverAt;
-  DateTime? _lastReconnectAt;
-
-  /// Failed ping rounds in a row, per server code (lower-case).
-  final Map<String, int> _failoverFailures = {};
-
-  /// The latest real delay per server code (lower-case), from the
-  /// background ping rounds.
-  final Map<String, Location> _lastPing = {};
-
-  /// Failed connection tests in a row (Auto-Reconnect counts 2).
-  int _reconnectFailures = 0;
-
-  /// The connected location: a country code, `fastest`, or '' (recommended).
-  String _currentCountry = '';
-
-  /// A short human-readable line for the Servers page: what the monitor
-  /// did last (switched, reconnected, or is watching).
-  String monitoringStatus = '';
-
-  bool get monitoringActive => _monitorTimer != null;
-
-  int failoverFailuresFor(String code) =>
-      _failoverFailures[code.toLowerCase()] ?? 0;
-
-  int? lastPingMsFor(String code) =>
-      _lastPing[code.toLowerCase()]?.answered == true
-      ? _lastPing[code.toLowerCase()]!.pingMs
-      : null;
-
-  /// Arms the background monitoring with the user's [settings]. The timer
-  /// itself does nothing until the proxy is connected; see [_monitorTick].
-  void startMonitoring(AppSettings settings) {
-    _monitorSettings = settings;
-    _monitorRunId++;
-    _monitorTimer?.cancel();
-    _monitorTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => unawaited(_monitorTick()),
-    );
-    if (!_disposed) notifyListeners();
-  }
-
-  /// Stops the timer, cancels the running ping stream, and forgets the
-  /// failure counts. A cycle already awaiting finds [_monitorRunId] stale
-  /// and stops after its await instead of acting.
-  void stopMonitoring() {
-    _monitorRunId++;
-    _monitorTimer?.cancel();
-    _monitorTimer = null;
-    unawaited(_monitorPingSub?.cancel());
-    _monitorPingSub = null;
-    _failoverFailures.clear();
-    _reconnectFailures = 0;
-    if (!_disposed) notifyListeners();
-  }
-
-  Future<void> _monitorTick() async {
-    final settings = _monitorSettings;
-    if (settings == null ||
-        _monitorTimer == null ||
-        _monitoringBusy ||
-        _disposed) {
-      return;
-    }
-    final s = status;
-    if (s == null || !s.proxyOn || s.state.phase != Phase.running) return;
-    if (!settings.smartFailoverEnabled && !settings.autoReconnectEnabled) {
-      return;
-    }
-    final now = DateTime.now();
-    final failoverDue =
-        settings.smartFailoverEnabled &&
-        (_lastFailoverAt == null ||
-            now.difference(_lastFailoverAt!) >=
-                Duration(seconds: settings.failoverIntervalSec));
-    final reconnectDue =
-        settings.autoReconnectEnabled &&
-        (_lastReconnectAt == null ||
-            now.difference(_lastReconnectAt!) >=
-                Duration(seconds: settings.autoReconnectIntervalSec));
-    if (!failoverDue && !reconnectDue) return;
-    _monitoringBusy = true;
-    final runId = _monitorRunId;
-    try {
-      var failoverOutage = false;
-      var reconnectOutage = false;
-      if (failoverDue && runId == _monitorRunId) {
-        _lastFailoverAt = now;
-        failoverOutage = await _failoverRound(settings, runId);
-      }
-      // A confirmed failover outage goes straight to recovery (which, when
-      // both features are on, tries the reconnect first); no extra test
-      // round is needed before it.
-      if (!failoverOutage && reconnectDue && runId == _monitorRunId) {
-        _lastReconnectAt = now;
-        reconnectOutage = await _reconnectRound(runId);
-      }
-      if ((failoverOutage || reconnectOutage) && runId == _monitorRunId) {
-        await _recover(
-          settings,
-          failoverOutage: failoverOutage,
-          reconnectOutage: reconnectOutage,
-          runId: runId,
-        );
-      }
-    } finally {
-      _monitoringBusy = false;
-    }
-  }
-
-  /// One background ping round over the connected server and the whole
-  /// failover set. Returns true when the current server's failure count
-  /// reached its configured number of tests.
-  Future<bool> _failoverRound(AppSettings settings, int runId) async {
-    final current = _currentCountry.toLowerCase();
-    final codes = <String>{
-      if (current.isNotEmpty && current != 'fastest') current,
-      ...settings.failoverServers,
-    }.toList();
-    if (codes.isEmpty) return false;
-    try {
-      final events = await call(
-        (api) async => api.pingLocationsLive(codes, fresh: false),
-      );
-      if (runId != _monitorRunId || _disposed) return false;
-      final done = Completer<bool>();
-      _monitorPingSub = events.listen(
-        (event) {
-          if (event.location != null) {
-            _lastPing[event.location!.code.toLowerCase()] = event.location!;
-          }
-          if (event.result != null) {
-            for (final loc in event.result!.locations) {
-              _lastPing[loc.code.toLowerCase()] = loc;
-            }
-          }
-        },
-        onError: (_) {
-          if (!done.isCompleted) done.complete(false);
-        },
-        onDone: () {
-          if (!done.isCompleted) done.complete(true);
-        },
-      );
-      await done.future;
-      _monitorPingSub = null;
-      if (runId != _monitorRunId || _disposed) return false;
-      if (current.isEmpty || current == 'fastest') {
-        // The core picked the server: its health is judged by a connection
-        // test through the tunnel instead of a ping of a named country.
-        return await _mainServerDownByTest(settings, runId);
-      }
-      final loc = _lastPing[current];
-      if (loc != null && loc.answered) {
-        _failoverFailures[current] = 0;
-        return false;
-      }
-      _failoverFailures[current] = (_failoverFailures[current] ?? 0) + 1;
-      return _failoverFailures[current]! >= settings.failoverTestsFor(current);
-    } on CoreUnavailable {
-      return false;
-    } on CoreApiException {
-      return false;
-    }
-  }
-
-  /// One connection test for a recommended/fastest location, whose server
-  /// has no country code to ping. Counts like a failed ping round.
-  Future<bool> _mainServerDownByTest(AppSettings settings, int runId) async {
-    final key = _currentCountry.toLowerCase();
-    try {
-      final test = await _require().test();
-      if (runId != _monitorRunId || _disposed) return false;
-      if (test.ok) {
-        _failoverFailures[key] = 0;
-        return false;
-      }
-    } on CoreApiException catch (e) {
-      // 409: the proxy is not running; that is not a failed server.
-      if (e.statusCode == 409) return false;
-    } on CoreUnavailable {
-      return false;
-    }
-    _failoverFailures[key] = (_failoverFailures[key] ?? 0) + 1;
-    return _failoverFailures[key]! >= settings.failoverTestsFor(key);
-  }
-
-  /// One connection test for Auto-Reconnect. Returns true after two
-  /// failed tests in a row.
-  Future<bool> _reconnectRound(int runId) async {
-    try {
-      final test = await _require().test();
-      if (runId != _monitorRunId || _disposed) return false;
-      if (test.ok) {
-        _reconnectFailures = 0;
-        return false;
-      }
-    } on CoreApiException catch (e) {
-      if (e.statusCode == 409) return false;
-    } on CoreUnavailable {
-      return false;
-    }
-    _reconnectFailures++;
-    return _reconnectFailures >= 2;
-  }
-
-  /// The recovery both features share, decided by which of them are on:
-  /// only failover switches straight to the lowest-ping healthy selected
-  /// server; only reconnect disconnects and reconnects the same server;
-  /// both together first try one quick reconnect of the same server and
-  /// test it, and only switch when that still fails.
-  Future<void> _recover(
-    AppSettings settings, {
-    required bool failoverOutage,
-    required bool reconnectOutage,
-    required int runId,
-  }) async {
-    final both =
-        settings.smartFailoverEnabled && settings.autoReconnectEnabled;
-    if (both) {
-      if (await _reconnectSameServer(runId)) {
-        // The proxy reports "on" before its phase is running; testing at
-        // once would fail with 409 and switch away for nothing.
-        await _waitForRunning(runId);
-        try {
-          final test = await _require().test();
-          if (runId == _monitorRunId && test.ok) {
-            _resetOutageCounters();
-            _setMonitorStatus('reconnected');
-            return;
-          }
-        } on CoreApiException {
-          // Still down: fall through to the failover switch.
-        } on CoreUnavailable {
-          return;
-        }
-      }
-      final best = _bestFailoverServer(settings);
-      if (best != null) {
-        await _switchToServer(best, runId);
-      } else {
-        _setMonitorStatus('reconnectFailedNoHealthyServer');
-      }
-      return;
-    }
-    if (failoverOutage) {
-      final best = _bestFailoverServer(settings);
-      if (best != null) await _switchToServer(best, runId);
-      return;
-    }
-    if (reconnectOutage) {
-      await _reconnectSameServer(runId);
-    }
-  }
-
-  /// Waits, briefly, until the polled status shows the proxy running
-  /// again after a reconnect, so a test after it is a real test.
-  Future<void> _waitForRunning(int runId) async {
-    for (var i = 0; i < 10; i++) {
-      if (runId != _monitorRunId || _disposed) return;
-      final s = status;
-      if (s != null && s.proxyOn && s.state.phase == Phase.running) return;
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (runId != _monitorRunId || _disposed) return;
-      await refresh();
-    }
-  }
-
-  /// The healthy selected server with the lowest real delay, other than
-  /// the current one; null when none answered lately.
-  String? _bestFailoverServer(AppSettings settings) {
-    final current = _currentCountry.toLowerCase();
-    String? best;
-    var bestMs = 1 << 30;
-    for (final code in settings.failoverServers) {
-      if (code == current) continue;
-      final loc = _lastPing[code];
-      if (loc == null || !loc.answered) continue;
-      if (loc.pingMs < bestMs) {
-        bestMs = loc.pingMs;
-        best = code;
-      }
-    }
-    return best;
-  }
-
-  /// Disconnects and immediately reconnects the same server. Returns
-  /// false when the run was stopped midway.
-  Future<bool> _reconnectSameServer(int runId) async {
-    _inRecovery = true;
-    try {
-      await setOn(false);
-      if (runId != _monitorRunId || _disposed) return false;
-      await setOn(true);
-      if (runId != _monitorRunId || _disposed) return false;
-      _resetOutageCounters();
-      _setMonitorStatus('reconnected');
-      return true;
-    } on CoreUnavailable {
-      return false;
-    } on CoreApiException {
-      return false;
-    } finally {
-      _inRecovery = false;
-    }
-  }
-
-  Future<void> _switchToServer(String code, int runId) async {
-    if (runId != _monitorRunId || _disposed) return;
-    _inRecovery = true;
-    try {
-      await setLocation(code);
-      if (runId != _monitorRunId || _disposed) return;
-      _resetOutageCounters();
-      _setMonitorStatus('switchedTo:$code');
-    } on CoreUnavailable {
-      // The next tick tries again.
-    } on CoreApiException {
-      // The next tick tries again.
-    } finally {
-      _inRecovery = false;
-    }
-  }
-
-  void _resetOutageCounters() {
-    _failoverFailures.clear();
-    _reconnectFailures = 0;
-  }
-
-  void _setMonitorStatus(String value) {
-    monitoringStatus = value;
-    if (!_disposed) notifyListeners();
-  }
-
   static const _highDelayAgain = Duration(seconds: 10);
   static const _oldDelay = Duration(minutes: 1);
 
@@ -905,7 +539,6 @@ class CoreController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    stopMonitoring();
     _timer?.cancel();
     _quick?.cancel();
     _api?.close();

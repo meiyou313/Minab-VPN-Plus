@@ -243,6 +243,9 @@ type Daemon struct {
 	// the network pingSkipNetwork; pingMu guards both.
 	pingSkip        map[string]time.Time
 	pingSkipNetwork string
+
+	monitorWake chan struct{}
+	monitor     monitorState
 }
 
 func NewDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
@@ -276,6 +279,7 @@ func NewDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
 		pool:         proxy.NewAccountPool(store, mgr),
 		failover:     proxy.NewServerFailover(paths.Selection),
 		restart:      make(chan struct{}, 1),
+		monitorWake:  make(chan struct{}, 1),
 		stop:         make(chan struct{}),
 		finished:     make(chan struct{}),
 		cfg:          cfg,
@@ -344,6 +348,7 @@ func (d *Daemon) Run() error {
 	d.applyRouting(d.config().Routing)
 	go d.runRoutingUpdates()
 	go d.watchNetwork()
+	go d.runMonitor()
 	go d.recordUsage()
 	d.superviseEngine()
 	d.CloseTunListener()
@@ -524,10 +529,14 @@ func (d *Daemon) setOn(on bool) {
 		d.connectFailure = ""
 	}
 	d.mu.Unlock()
+	if !on {
+		d.cancelMonitorWork()
+	}
 	if changed {
 		logx.Info("proxy turned on=%t", on)
 		d.RequestRestart()
 	}
+	d.wakeMonitor()
 }
 
 // RequireLocalToken makes the API answer only clients with the local token
@@ -779,6 +788,7 @@ func (d *Daemon) config() config.Config {
 	defer d.mu.Unlock()
 	cfg := d.cfg
 	cfg.Accounts.Order = append([]config.AccountRef(nil), d.cfg.Accounts.Order...)
+	cfg.Monitor = d.cfg.Monitor.Clone()
 	return cfg
 }
 
@@ -1030,6 +1040,7 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 		return settingsChange{}, errors.New("set a dashboard username and password before opening the dashboard to other devices")
 	}
 	next.Tun.Programs = config.CleanTunPrograms(next.Tun.Programs)
+	next.Monitor = config.CleanMonitor(next.Monitor)
 	next.Network = config.SettleUpstreamProxy(prev.Network, next.Network)
 	// Another region: its preset rules replace the old region's in the
 	// Direct list; the user's own rules stay.
@@ -1088,6 +1099,10 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 		}
 		d.RequestRestart()
 	}
+	if !next.Monitor.SmartFailoverEnabled && !next.Monitor.AutoReconnectEnabled {
+		d.cancelMonitorWork()
+	}
+	d.wakeMonitor()
 	return change, nil
 }
 

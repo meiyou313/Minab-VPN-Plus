@@ -487,6 +487,13 @@ class CoreApi {
   Future<void> setLocation(String country) =>
       _json('POST', '/api/location', {'country': country});
 
+  /// Updates the core's background monitoring config without restarting the
+  /// proxy engine.
+  Future<MonitorStatus> setMonitor(MonitorConfig config) async =>
+      MonitorStatus.fromJson(
+        await _json('PUT', '/api/monitor', config.toJson()),
+      );
+
   /// Log lines after [after] (an entry id; 0 for the buffered ones).
   Future<List<LogEntry>> logs(int after) async {
     final j = await _json('GET', '/api/logs?after=$after');

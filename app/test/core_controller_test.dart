@@ -95,6 +95,45 @@ class _DelayApi implements CoreApi {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _MonitorApi implements CoreApi {
+  MonitorConfig config = const MonitorConfig();
+  MonitorStatus? lastReturned;
+  int setMonitorCalls = 0;
+
+  @override
+  Future<CoreStatus> status() async => CoreStatus.fromJson({
+    'state': {'phase': 'off', 'message': 'Proxy off'},
+    'monitor': {
+      'active': config.anyEnabled,
+      'status': config.anyEnabled ? 'watching' : '',
+      'pings': {'de': 55, 'nl': -1},
+      'config': config.toJson(),
+    },
+  });
+
+  @override
+  Future<MonitorStatus> setMonitor(MonitorConfig next) async {
+    setMonitorCalls++;
+    config = next;
+    lastReturned = MonitorStatus(
+      active: next.anyEnabled,
+      status: next.anyEnabled ? 'watching' : '',
+      pings: const {'de': 55, 'nl': -1},
+      config: next,
+    );
+    return lastReturned!;
+  }
+
+  @override
+  Future<AccountList> accounts() async => AccountList.fromJson({});
+
+  @override
+  void close() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   group('the delay is measured again', () {
     Future<int> measured(
@@ -187,5 +226,71 @@ void main() {
     await core.refresh();
     expect(core.unavailable, isNull, reason: 'it answers again');
     core.dispose();
+  });
+
+  group('background monitor state', () {
+    test('CoreStatus parses and clamps MonitorConfig and MonitorStatus', () {
+      final status = CoreStatus.fromJson({
+        'state': {'phase': 'running', 'message': 'ok'},
+        'monitor': {
+          'active': true,
+          'status': 'switched',
+          'switched_to': 'FR',
+          'current_failures': 2,
+          'pings': {'FR': 48, 'DE': -1},
+          'config': {
+            'smart_failover_enabled': true,
+            'failover_servers': ['DE', 'fr', ''],
+            'failover_test_counts': {'FR': 9, 'DE': 0},
+            'failover_interval_sec': 999,
+            'auto_reconnect_enabled': true,
+            'auto_reconnect_interval_sec': 2,
+          },
+        },
+      });
+      final m = status.monitor!;
+      expect(m.active, isTrue);
+      expect(m.status, 'switched');
+      expect(m.switchedTo, 'FR');
+      expect(m.currentFailures, 2);
+      expect(m.pingMsFor('fr'), 48);
+      expect(m.pingMsFor('de'), isNull);
+      expect(m.config.failoverServers, {'de', 'fr'});
+      expect(m.config.failoverTestsFor('fr'), MonitorConfig.maxFailoverTests);
+      expect(m.config.failoverTestsFor('de'), MonitorConfig.minFailoverTests);
+      expect(m.config.failoverTestsFor('nl'), MonitorConfig.defaultFailoverTests);
+      expect(m.config.failoverIntervalSec, MonitorConfig.maxIntervalSec);
+      expect(m.config.autoReconnectIntervalSec, MonitorConfig.minIntervalSec);
+    });
+
+    test('CoreController.setMonitor calls PUT /api/monitor and refreshes status', () async {
+      final api = _MonitorApi();
+      final core = CoreController(
+        () async => api,
+        pollInterval: const Duration(hours: 1),
+      );
+      await core.refresh();
+      expect(core.monitor?.active, isFalse);
+
+      await core.setMonitor(
+        const MonitorConfig(
+          smartFailoverEnabled: true,
+          failoverServers: {'de', 'nl'},
+          failoverTestCounts: {'de': 4},
+          failoverIntervalSec: 20,
+          autoReconnectEnabled: true,
+          autoReconnectIntervalSec: 15,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(api.setMonitorCalls, 1);
+      expect(core.monitor?.active, isTrue);
+      expect(core.monitor?.config.smartFailoverEnabled, isTrue);
+      expect(core.monitor?.config.autoReconnectEnabled, isTrue);
+      expect(core.monitor?.config.failoverServers, {'de', 'nl'});
+      expect(core.monitor?.config.failoverTestsFor('de'), 4);
+      expect(core.monitor?.pingMsFor('de'), 55);
+      core.dispose();
+    });
   });
 }

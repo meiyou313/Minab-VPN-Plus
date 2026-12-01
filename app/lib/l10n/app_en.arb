@@ -953,8 +953,18 @@
   "failoverServersHint": "Pick from the locations above after a delay test. The app switches to the healthy one with the lowest ping.",
   "failoverTests": "Tests to confirm outage",
   "monitorWatching": "Watching the connection",
+  "monitorTesting": "Checking connection…",
+  "monitorReconnecting": "Reconnecting to the same server…",
   "monitorStartHint": "Monitoring starts once connected.",
   "monitorReconnected": "Reconnected to the same server",
+  "monitorSwitching": "Switching to {country}…",
+  "@monitorSwitching": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
   "monitorSwitchedTo": "Switched to {country}",
   "@monitorSwitchedTo": {
     "placeholders": {

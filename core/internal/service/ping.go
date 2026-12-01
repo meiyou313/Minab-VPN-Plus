@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -16,9 +15,6 @@ const (
 	// location is chosen at an engine start.
 	pingReuseAge = 30 * time.Minute
 )
-
-// errPingNeedsProxy reports a latency measurement without a running proxy.
-var errPingNeedsProxy = errors.New("start the proxy first: latency is measured through the tunnel with the active account's proxy pass")
 
 // PingProgress follows a measurement while it runs (the streamed
 // POST /api/locations/ping). The zero value follows nothing.
@@ -39,24 +35,30 @@ type PingProgress struct {
 // fresh measures every location, as a person asking for it expects; without
 // it a location that was slow lately keeps its last figure (slowPingSkip).
 func (d *Daemon) PingAll(ctx context.Context, codes []string, fresh bool, progress PingProgress) ([]proxy.LocationPing, time.Time, error) {
-	engine := d.currentEngine()
-	if engine == nil {
-		token, err := d.offPass(ctx)
+	var token string
+	if engine := d.currentEngine(); engine != nil {
+		if controller := engine.reserve(); controller != nil {
+			token = controller.CurrentToken()
+			if token != "" {
+				defer engine.releaseFunc()()
+			} else {
+				engine.releaseFunc()()
+			}
+		} else if controller, release, err := d.useController(engine, wakeForPing); err == nil {
+			token = controller.CurrentToken()
+			if token != "" {
+				defer release()
+			} else {
+				release()
+			}
+		}
+	}
+	if token == "" {
+		var err error
+		token, err = d.offPass(ctx)
 		if err != nil {
 			return nil, time.Time{}, err
 		}
-		results, at := d.measureLocations(ctx, token, codes, fresh, progress)
-		return results, at, nil
-	}
-	// A real-delay test wakes a sleeping proxy and keeps it awake.
-	controller, release, err := d.useController(engine, wakeForPing)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
-	defer release()
-	token := controller.CurrentToken()
-	if token == "" {
-		return nil, time.Time{}, errPingNeedsProxy
 	}
 	results, at := d.measureLocations(ctx, token, codes, fresh, progress)
 	return results, at, nil

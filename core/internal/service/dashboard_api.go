@@ -184,6 +184,8 @@ type StatusView struct {
 	// Notices are requests refused in the last noticeWindow because of a
 	// limit (a port, UDP), for the dashboard to explain.
 	Notices []proxy.Notice `json:"notices,omitempty"`
+	// Monitor is the background Smart Auto-Failover / Auto-Reconnect state.
+	Monitor MonitorView `json:"monitor"`
 }
 
 // noticeWindow is how long the dashboard shows a refused request.
@@ -294,6 +296,7 @@ func (d *Daemon) StatusView() (StatusView, error) {
 		"plaintext_over_network":      !d.privateDashboard && !hostIsLoopbackListen(listen),
 		"socks_exposed_without_login": cfg.Proxy.Username == "" && !hostIsLoopbackListen(cfg.Proxy.Listen),
 	}
+	view.Monitor = d.MonitorStatus()
 	return view, nil
 }
 
@@ -519,6 +522,19 @@ func (s *dashboardServer) handleSettingsPut(w http.ResponseWriter, r *http.Reque
 			s.moveTo(listen)
 		}()
 	}
+}
+
+func (s *dashboardServer) handleMonitorPut(w http.ResponseWriter, r *http.Request) {
+	var in config.Monitor
+	if !readJSON(w, r, &in) {
+		return
+	}
+	view, err := s.d.SetMonitor(in)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
 }
 
 type locationView struct {

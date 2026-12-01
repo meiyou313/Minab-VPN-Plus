@@ -1555,6 +1555,12 @@ class AppLocalizationsFa extends AppLocalizations {
   String get monitorWatching => 'در حال پایش اتصال';
 
   @override
+  String get monitorTesting => 'در حال بررسی اتصال…';
+
+  @override
+  String get monitorReconnecting => 'در حال اتصال دوباره به همان سرور…';
+
+  @override
   String get monitorStartHint => 'پایش بعد از برقراری اتصال شروع می‌شود.';
 
   @override
@@ -1566,6 +1572,11 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String monitorInterval(int seconds) {
     return 'بررسی هر $seconds ثانیه';
+  }
+
+  @override
+  String monitorSwitching(String country) {
+    return 'در حال سوئیچ به $country…';
   }
 
   @override

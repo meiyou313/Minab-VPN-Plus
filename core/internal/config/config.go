@@ -10,12 +10,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net"
 	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -77,6 +79,7 @@ type Config struct {
 	SystemProxy SystemProxy `json:"system_proxy"`
 	Tun         Tun         `json:"tun"`
 	Logging     Logging     `json:"logging"`
+	Monitor     Monitor     `json:"monitor"`
 }
 
 // Tun is the TUN mode's own settings (system_proxy.mode "tun").
@@ -321,6 +324,97 @@ type Logging struct {
 	Verbose bool `json:"verbose"`
 }
 
+// Bounds and defaults for automatic background monitoring (Smart Auto-Failover
+// and Auto-Reconnect).
+const (
+	MinMonitorIntervalSec     = 5
+	MaxMonitorIntervalSec     = 120
+	DefaultMonitorIntervalSec = 30
+	MinFailoverTests          = 1
+	MaxFailoverTests          = 5
+	DefaultFailoverTests      = 2
+	DefaultReconnectTests     = 2
+)
+
+// Monitor configures automatic background monitoring in the core daemon.
+type Monitor struct {
+	SmartFailoverEnabled     bool           `json:"smart_failover_enabled"`
+	FailoverServers          []string       `json:"failover_servers"`
+	FailoverTestCounts       map[string]int `json:"failover_test_counts"`
+	FailoverIntervalSec      int            `json:"failover_interval_sec"`
+	AutoReconnectEnabled     bool           `json:"auto_reconnect_enabled"`
+	AutoReconnectIntervalSec int            `json:"auto_reconnect_interval_sec"`
+}
+
+// DefaultMonitor returns the default monitoring configuration.
+func DefaultMonitor() Monitor {
+	return Monitor{
+		FailoverServers:          []string{},
+		FailoverTestCounts:       map[string]int{},
+		FailoverIntervalSec:      DefaultMonitorIntervalSec,
+		AutoReconnectIntervalSec: DefaultMonitorIntervalSec,
+	}
+}
+
+func clampMonitorInterval(sec int) int {
+	if sec <= 0 {
+		return DefaultMonitorIntervalSec
+	}
+	return min(max(sec, MinMonitorIntervalSec), MaxMonitorIntervalSec)
+}
+
+func clampFailoverTests(n int) int {
+	return min(max(n, MinFailoverTests), MaxFailoverTests)
+}
+
+// CleanMonitor normalizes intervals, country codes, and per-server test counts.
+func CleanMonitor(m Monitor) Monitor {
+	m.FailoverIntervalSec = clampMonitorInterval(m.FailoverIntervalSec)
+	m.AutoReconnectIntervalSec = clampMonitorInterval(m.AutoReconnectIntervalSec)
+
+	seen := make(map[string]bool, len(m.FailoverServers))
+	servers := make([]string, 0, len(m.FailoverServers))
+	for _, raw := range m.FailoverServers {
+		c := strings.ToLower(strings.TrimSpace(raw))
+		if c == "" || c == "rec" || c == "recommended" || c == "fastest" || seen[c] {
+			continue
+		}
+		seen[c] = true
+		servers = append(servers, c)
+	}
+	slices.Sort(servers)
+	m.FailoverServers = servers
+
+	counts := make(map[string]int, len(m.FailoverTestCounts))
+	for raw, n := range m.FailoverTestCounts {
+		c := strings.ToLower(strings.TrimSpace(raw))
+		if c == "" || c == "rec" || c == "recommended" || c == "fastest" {
+			continue
+		}
+		counts[c] = clampFailoverTests(n)
+	}
+	m.FailoverTestCounts = counts
+	return m
+}
+
+// FailoverTestsFor returns how many failed tests confirm code is down.
+func (m Monitor) FailoverTestsFor(code string) int {
+	c := strings.ToLower(strings.TrimSpace(code))
+	if n, ok := m.FailoverTestCounts[c]; ok {
+		return clampFailoverTests(n)
+	}
+	return DefaultFailoverTests
+}
+
+// Clone returns an independent copy of m (safe across goroutines).
+func (m Monitor) Clone() Monitor {
+	out := m
+	out.FailoverServers = append([]string{}, m.FailoverServers...)
+	out.FailoverTestCounts = make(map[string]int, len(m.FailoverTestCounts))
+	maps.Copy(out.FailoverTestCounts, m.FailoverTestCounts)
+	return out
+}
+
 // DefaultDNSServers is the "Automatic" choice for the program's own
 // lookups: DNS over HTTPS, so a filtering network cannot hijack the names
 // of Mozilla's and Firefox Accounts' servers (dns.fallback_to_system still
@@ -374,6 +468,7 @@ func Default() Config {
 			GeoIPURL:       routing.DefaultGeoIPURL,
 			UpdateInterval: Duration(DefaultRoutingUpdateInterval),
 		},
+		Monitor: DefaultMonitor(),
 	}
 }
 
@@ -482,6 +577,7 @@ func Load(path string) (cfg Config, created bool, err error) {
 		cfg.Routing.Block = []string{}
 	}
 	cfg.Tun.Programs = CleanTunPrograms(cfg.Tun.Programs)
+	cfg.Monitor = CleanMonitor(cfg.Monitor)
 	// Version 1 added the region's preset rules by itself; they are in
 	// the Direct list now, where the user can change them.
 	if cfg.Version < 2 {
@@ -762,6 +858,17 @@ func (c Config) Validate() error {
 		}
 		if len(p.Path) > 4096 || strings.ContainsRune(p.Path, 0) {
 			return fmt.Errorf("tun.programs: the path of %q is not a path", p.Name)
+		}
+	}
+	if c.Monitor.FailoverIntervalSec != 0 && (c.Monitor.FailoverIntervalSec < MinMonitorIntervalSec || c.Monitor.FailoverIntervalSec > MaxMonitorIntervalSec) {
+		return fmt.Errorf("monitor.failover_interval_sec must be between %d and %d, not %d", MinMonitorIntervalSec, MaxMonitorIntervalSec, c.Monitor.FailoverIntervalSec)
+	}
+	if c.Monitor.AutoReconnectIntervalSec != 0 && (c.Monitor.AutoReconnectIntervalSec < MinMonitorIntervalSec || c.Monitor.AutoReconnectIntervalSec > MaxMonitorIntervalSec) {
+		return fmt.Errorf("monitor.auto_reconnect_interval_sec must be between %d and %d, not %d", MinMonitorIntervalSec, MaxMonitorIntervalSec, c.Monitor.AutoReconnectIntervalSec)
+	}
+	for code, count := range c.Monitor.FailoverTestCounts {
+		if count < MinFailoverTests || count > MaxFailoverTests {
+			return fmt.Errorf("monitor.failover_test_counts[%q] must be between %d and %d, not %d", code, MinFailoverTests, MaxFailoverTests, count)
 		}
 	}
 	return nil

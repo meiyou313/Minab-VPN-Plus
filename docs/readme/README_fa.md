@@ -1,6 +1,6 @@
 <div align="center" dir="ltr">
 
-[🇺🇸 English](../../README.md) &nbsp;/&nbsp; **🇮🇷 فارسی** &nbsp;/&nbsp; [🇨🇳 简体中文](README_zh.md) &nbsp;/&nbsp; [🇷🇺 Русский](README_ru.md)
+[🇺🇸 English](../../README.md) &nbsp;/&nbsp; **🇮🇷 فارسی**
 
 </div>
 <br>
@@ -9,7 +9,11 @@
 
 <h1 align="center">Minab VPN Plus</h1>
 
-<p align="center" dir="rtl"><b>پروژه غیررسمی.</b> &rlm;Minab VPN Plus یک پروژه مستقل است. موزیلا آن را نساخته، مالک آن نیست، از آن حمایت نمی‌کند، آن را تایید نکرده و هیچ ارتباطی با آن ندارد. <a href="#سلب-مسئولیت">سلب مسئولیت</a> را ببینید.</p>
+<div dir="rtl">
+
+> **منبع پروژه:** این برنامه بر پایه مخزن [armanlife/arman-vpn-client](https://github.com/armanlife/arman-vpn-client) (مجوز GPLv3) ساخته شده است.
+
+</div>
 
 <div align="center">
 
@@ -21,49 +25,32 @@
 
 <div dir="rtl">
 
-## &rlm;Minab VPN Plus چیست؟
+## درباره Minab VPN Plus
 
-&rlm;**Minab VPN Plus** یک VPN رایگان و متن‌باز است که با حساب فایرفاکس (Firefox Account) کار می‌کند. اینترنت شما را از سرورهای موزیلا، روی زیرساخت **Fastly**، و با تونل‌های امن **HTTP/2 و HTTP/3** عبور می‌دهد.
+**Minab VPN Plus** یک کلاینت VPN متن باز برای **اندروید**، **اندروید TV** و **ویندوز** است که با هسته Go و رابط کاربری Flutter ساخته شده و ترافیک شما را از طریق تونل‌های امن HTTP/1.1، HTTP/2 و HTTP/3 عبور می‌دهد.
 
-&rlm;برای **اندروید، ویندوز، مک و لینوکس**؛ کاملا رایگان، بدون تبلیغات.
+## قابلیت‌های پایش خودکار در بخش Location
 
-<p align="center"><a href="https://raw.githubusercontent.com/meiyou313/Minab-VPN-Plus/main/docs/screenshots/main.webp" target="_blank"><img src="../screenshots/main.webp" width="720" alt="Minab VPN Plus"></a></p>
+هر دو قابلیت در صفحه **Location** کنار هم قرار دارند و مستقیم در هسته Go اجرا می‌شوند تا هنگام جابه‌جایی بین صفحه‌ها یا خاموش شدن صفحه گوشی در پس زمینه بدون وقفه کار کنند:
 
-## 🚀 امکانات اصلی
+- **چرخش هوشمند سرور (Smart Auto-Failover)**
+  - پس از انجام تست تاخیر واقعی (Real Delay)، می‌توانید چند کشور منتخب را به عنوان سرورهای پشتیبان انتخاب کنید.
+  - بازه زمانی بررسی از **۵ ثانیه تا ۲ دقیقه** قابل تنظیم است.
+  - برای هر سرور می‌توانید **تعداد تست برای تایید قطعی** (`۱` تا `۵` بار، پیش‌فرض `۲`) را مشخص کنید تا اختلال لحظه‌ای باعث جابه‌جایی اشتباه نشود.
+  - هم‌زمان با تست سلامت سرور متصل، پینگ واقعی همه سرورهای منتخب در پس زمینه به‌روزرسانی می‌شود و در صورت تایید قطعی، اتصال به‌طور خودکار به سالم‌ترین سرور با **کمترین پینگ** منتقل می‌شود.
+- **اتصال دوباره خودکار (Auto-Reconnect)**
+  - دارای کلید و بازه زمانی مستقل از **۵ ثانیه تا ۲ دقیقه**.
+  - سلامت اتصال فعال را به‌صورت دوره‌ای بررسی می‌کند و پس از **۲ بار تست ناموفق پیاپی**، تونل را سریع بازنشانی کرده و دوباره به **همان سرور** وصل می‌شود.
+- **حالت فعال بودن هر دو قابلیت با هم**
+  - اگر هر دو گزینه روشن باشند، پس از تایید قطعی ابتدا **اتصال دوباره به همان سرور** انجام و تست می‌شود؛ در صورت ناموفق بودن، بلافاصله از پینگ‌های زنده برای جابه‌جایی به کم‌پینگ‌ترین سرور سالم در فهرست منتخب استفاده می‌شود.
 
-✈️ چندپلتفرمی: اندروید، ویندوز، مک و لینوکس
+## سایر امکانات
 
-📺 اندروید TV: قابل استفاده با کنترل تلویزیون
-
-⭐ استفاده بسیار آسان با رابط کاربری ساده
-
-&rlm;🆓 رایگان: هر حساب فایرفاکس ماهی ۵۰ گیگابایت
-
-🌐 سرورهای موزیلا: انتخاب کشور با تست پینگ، یا انتخاب خودکار بهترین سرور
-
-⚡ اتصال سریع و پایدار با HTTP/2 و HTTP/3
-
-🔀 مسیریابی هوشمند (Split Tunneling): سایت‌ها و برنامه‌هایی که از VPN عبور نکنند را انتخاب کنید
-
-🧱 اگر شبکه شما اتصال را مسدود کند: فرگمنت TLS، پروکسی SOCKS5 بالادستی و [سرور رله](../relay/README.md)
-
-&rlm;🔒 DNS رمزگذاری‌شده (DNS over HTTPS)
-
-🌍 ۱۵ زبان، از جمله انگلیسی، فارسی، چینی و روسی
-
-🌙 پوسته روشن و تیره
-
-🛡 اپن سورس، کاملا امن و کامیونیتی محور
-
-🔄 آپدیت خودکار
-
-## 📸 تصاویر
-
-<p align="center" dir="ltr">
-<img src="../screenshots/phone_01.webp" width="240" alt="Home">&nbsp;&nbsp;
-<img src="../screenshots/phone_02.webp" width="240" alt="Servers">&nbsp;&nbsp;
-<img src="../screenshots/phone_03.webp" width="240" alt="Settings">
-</p>
+- **پلتفرم‌های پشتیبانی‌شده:** اندروید، اندروید TV (سازگار با کنترل تلویزیون) و ویندوز (پروکسی سیستم، فقط پروکسی و حالت TUN).
+- **مدیریت چند حساب:** جابه‌جایی خودکار بین حساب‌های فایرفاکس پیش از اتمام سهمیه ماهانه.
+- **مسیریابی هوشمند:** تفکیک برنامه‌ها در اندروید و ویندوز (TUN) و قوانین دامنه و IP.
+- **دور زدن محدودیت شبکه:** فرگمنت TLS، پروکسی SOCKS5 بالادستی، DNS رمزنگاری‌شده (DoH) و [پشتیبانی از رله](../relay/README.md).
+- **پشتیبان‌گیری و زبان‌ها:** ذخیره و بازیابی تنظیمات و حساب‌ها در یک فایل؛ پشتیبانی کامل از فارسی (راست‌به‌چپ) و انگلیسی.
 
 ## 📥 دانلود مستقیم
 
@@ -75,86 +62,20 @@
 <tr><td>اندروید</td><td><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/Minab-VPN-Plus-Android-universal.apk"><img src="https://img.shields.io/badge/APK-Universal-1a7f37?logo=android&logoColor=white" alt="APK Universal"></a><br><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/Minab-VPN-Plus-Android-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-ARMv8-2da44e?logo=android&logoColor=white" alt="APK ARMv8"></a><br><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/Minab-VPN-Plus-Android-armeabi-v7a.apk"><img src="https://img.shields.io/badge/APK-ARMv7-4ac26b?logo=android&logoColor=white" alt="APK ARMv7"></a><br><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/Minab-VPN-Plus-Android-x86_64.apk"><img src="https://img.shields.io/badge/APK-x64-6fdd8b?logo=android&logoColor=white" alt="APK x64"></a></td></tr>
 <tr><td>اندروید TV</td><td><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/Minab-VPN-Plus-Android-universal.apk"><img src="https://img.shields.io/badge/APK-Universal-1a7f37?logo=android&logoColor=white" alt="APK Universal"></a></td></tr>
 <tr><td>ویندوز</td><td><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/Minab-VPN-Plus-Windows-Setup-x64.exe"><img src="https://img.shields.io/badge/Setup-x64-0550ae?logo=windows&logoColor=white" alt="Setup x64"></a><br><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/Minab-VPN-Plus-Windows-x64.zip"><img src="https://img.shields.io/badge/Portable-x64-0969da" alt="Portable x64"></a></td></tr>
-<tr><td>مک</td><td><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/Minab-VPN-Plus-macOS.dmg"><img src="https://img.shields.io/badge/DMG-Universal-24292f?logo=apple&logoColor=white" alt="DMG Universal"></a></td></tr>
-<tr><td rowspan="2">لینوکس</td><td><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/Minab-VPN-Plus-Linux-amd64.tar.gz"><img src="https://img.shields.io/badge/App-amd64-e36209?logo=linux&logoColor=white" alt="App amd64"></a><br><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/Minab-VPN-Plus-Linux-arm64.tar.gz"><img src="https://img.shields.io/badge/App-ARM64-e36209?logo=linux&logoColor=white" alt="App ARM64"></a></td></tr>
-<tr><td><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/minab-vpn-plus-core-linux-amd64.tar.gz"><img src="https://img.shields.io/badge/Core-amd64-f0883e?logo=linux&logoColor=white" alt="Core amd64"></a><br><a href="https://github.com/meiyou313/Minab-VPN-Plus/releases/latest/download/minab-vpn-plus-core-linux-arm64.tar.gz"><img src="https://img.shields.io/badge/Core-ARM64-f6a35e?logo=linux&logoColor=white" alt="Core ARM64"></a></td></tr>
 </tbody>
 </table>
 
 **کدام فایل را دانلود کنم؟**
 
-- **اندروید:** اگر نمی‌دانید، **Universal** را بگیرید؛ روی همه گوشی‌ها نصب می‌شود. **ARMv8** برای بیشتر گوشی‌های امروزی است و حجمش کمتر است.
-- **ویندوز:** **Setup** نصب‌کننده معمولی است؛ **Portable** بدون نصب، از هر پوشه‌ای اجرا می‌شود.
-- **لینوکس:** **App** برای لینوکس دسکتاپ (Desktop، با محیط گرافیکی)؛ **Core** برای سرور (Server، بدون محیط گرافیکی، با پنل تحت وب).
+- **اندروید و اندروید TV:** اگر مطمئن نیستید، نسخه **Universal** را بگیرید؛ روی همه دستگاه‌ها نصب می‌شود. نسخه **ARMv8** برای بیشتر گوشی‌های جدید مناسب است و حجم کمتری دارد.
+- **ویندوز:** فایل **Setup** نصب‌کننده معمولی ویندوز است و نسخه **Portable** بدون نیاز به نصب از هر پوشه‌ای اجرا می‌شود.
 
-## 💻 نصب و به‌روزرسانی در لینوکس و مک
+## ساخت خودکار روی گیتهاب
 
-> کاربران ویندوز و اندروید به این بخش نیاز ندارند: فایل نصب را از جدول «دانلود مستقیم» بالا بگیرید.
+تمام تست‌ها و خروجی‌های اندروید و ویندوز توسط GitHub Actions در فایل `.github/workflows/build.yml` انجام و ساخته می‌شوند.
 
-</div>
+## مجوز و سلب مسئولیت
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/meiyou313/Minab-VPN-Plus/main/install.sh | bash
-```
-
-<div dir="rtl">
-
-### 🌐 پنل تحت وب
-
-برای سرورهای لینوکس، Minab VPN Plus یک **پنل تحت وب** دارد که در هر مرورگری باز می‌شود و همه امکانات برنامه را دارد: مدیریت حساب‌ها و حجم، انتخاب سرور و تست تاخیر، تست اتصال، لاگ زنده، و همه تنظیمات.
-
-<p align="center"><img src="../screenshots/web.webp" width="720" alt="Web panel"></p>
-
-- **آدرس پنل:** `http://SERVER-IP:10820/app/`&lrm;، با نام کاربری و رمز. آدرس دقیق در پایان نصب نمایش داده می‌شود.
-- **پروکسی:** SOCKS5 و HTTP روی پورت `10810`، با نام کاربری و رمز جدا.
-
-### ⌨️ مدیریت از ترمینال
-
-روی سرور، دستور `sudo minab-vpn-plus` را بزنید تا منوی مدیریت باز شود:
-
-</div>
-
-```text
-$ sudo minab-vpn-plus
-
-  Minab VPN Plus
-  ────────────────────────────────────────────────────────────────────────────
-    Service     ● running
-    Autostart   on
-  ────────────────────────────────────────────────────────────────────────────
-   0) Exit
-  ────────────────────────────────────────────────────────────────────────────
-   1) Update                                   minab-vpn-plus update
-   2) Uninstall                                minab-vpn-plus uninstall
-  ────────────────────────────────────────────────────────────────────────────
-   3) Set panel login                          minab-vpn-plus panel
-   4) View panel info                          minab-vpn-plus panel-info
-  ────────────────────────────────────────────────────────────────────────────
-   5) Status                                   minab-vpn-plus status
-   6) Start                                    minab-vpn-plus start
-   7) Stop                                     minab-vpn-plus stop
-   8) Restart                                  minab-vpn-plus restart
-   9) Show the log                             minab-vpn-plus logs
-  ────────────────────────────────────────────────────────────────────────────
-  10) Enable autostart                         minab-vpn-plus enable
-  11) Disable autostart                        minab-vpn-plus disable
-  ────────────────────────────────────────────────────────────────────────────
-  12) Add a Firefox Account                    minab-vpn-plus add-account
-  13) List the accounts                        minab-vpn-plus list-accounts
-  ────────────────────────────────────────────────────────────────────────────
-  Enter a number [0-13]:
-```
-
-## روترهای OpenWrt
-
-برای نصب روی روتر OpenWrt، [راهنمای OpenWrt](../OPENWRT.md) را ببینید.
-
-<div dir="rtl">
-
-## سلب مسئولیت
-
-این برنامه یک کلاینت مستقل و غیررسمی است که توسعه‌دهنده خودش آن را ساخته و نگهداری می‌کند. محصول موزیلا نیست: موزیلا آن را نساخته، مالک آن نیست، از آن حمایت نمی‌کند، آن را تایید نکرده و هیچ نقشی در ساخت یا پشتیبانی آن ندارد. سؤال‌ها و مشکلات این برنامه را در همین مخزن مطرح کنید، نه با موزیلا.
-
-شما با اکانت موزیلای خودتان وارد می‌شوید. شرایط، سهمیه و دسترسی اکانت را موزیلا تعیین می‌کند. رمز و اطلاعات ورود شما فقط روی دستگاه خودتان می‌ماند.
+این برنامه تحت مجوز [GPLv3](../../LICENSE) منتشر شده، یک کلاینت مستقل و غیررسمی است و هیچ ارتباطی با موزیلا ندارد.
 
 </div>

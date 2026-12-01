@@ -2787,6 +2787,18 @@ abstract class AppLocalizations {
   /// **'Watching the connection'**
   String get monitorWatching;
 
+  /// No description provided for @monitorTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking connection…'**
+  String get monitorTesting;
+
+  /// No description provided for @monitorReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting to the same server…'**
+  String get monitorReconnecting;
+
   /// No description provided for @monitorStartHint.
   ///
   /// In en, this message translates to:
@@ -2810,6 +2822,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check every {seconds} seconds'**
   String monitorInterval(int seconds);
+
+  /// No description provided for @monitorSwitching.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching to {country}…'**
+  String monitorSwitching(String country);
 
   /// No description provided for @monitorSwitchedTo.
   ///

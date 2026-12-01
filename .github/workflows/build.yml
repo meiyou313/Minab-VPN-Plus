@@ -29,9 +29,9 @@ on:
     # runs nothing; GitHub does not apply this filter to tags, so a release
     # always builds.
     # Executable relay examples under docs/relay still run the checks.
-    paths-ignore: ['**.md', 'docs/images/**', 'docs/screenshots/**', 'docs/readme/**', 'LICENSE']
+    paths-ignore: ['**.md', 'docs/images/**', 'docs/readme/**', 'LICENSE']
   pull_request:
-    paths-ignore: ['**.md', 'docs/images/**', 'docs/screenshots/**', 'docs/readme/**', 'LICENSE']
+    paths-ignore: ['**.md', 'docs/images/**', 'docs/readme/**', 'LICENSE']
   workflow_dispatch:
 
 permissions:
@@ -153,7 +153,7 @@ jobs:
           # The key updates are signed with (scripts/signing-key.ps1): the
           # core and the TUN service take only updates it signed; without
           # it they take none.
-          MINAB_VPN_PLUS_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          MINAB_VPN_PLUS_SIGNING_KEY: ${{ secrets.MINAB_VPN_PLUS_SIGNING_KEY || secrets.FIREFOX_VPN_SIGNING_KEY }}
           # The key the build profile is built with, when there is one.
           MINAB_VPN_PLUS_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
         run: ./scripts/build-windows.ps1
@@ -320,7 +320,7 @@ jobs:
       - name: Sign the checksums
         working-directory: core
         env:
-          MINAB_VPN_PLUS_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          MINAB_VPN_PLUS_SIGNING_KEY: ${{ secrets.MINAB_VPN_PLUS_SIGNING_KEY || secrets.FIREFOX_VPN_SIGNING_KEY }}
         run: |
           if [ -z "$MINAB_VPN_PLUS_SIGNING_KEY" ]; then
             echo "::error::no release key (the secret MINAB_VPN_PLUS_SIGNING_KEY): the apps could not install this release"

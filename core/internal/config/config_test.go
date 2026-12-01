@@ -554,3 +554,67 @@ func TestIPVersionDefaultsToAuto(t *testing.T) {
 		}
 	}
 }
+
+func TestMonitorDefaultsNormalizationAndRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	if err := os.WriteFile(path, []byte(`{"proxy":{"listen":"127.0.0.1:10810"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Monitor.SmartFailoverEnabled || cfg.Monitor.AutoReconnectEnabled {
+		t.Fatalf("expected monitoring off by default: %+v", cfg.Monitor)
+	}
+	if cfg.Monitor.FailoverIntervalSec != DefaultMonitorIntervalSec || cfg.Monitor.AutoReconnectIntervalSec != DefaultMonitorIntervalSec {
+		t.Fatalf("unexpected default intervals: %+v", cfg.Monitor)
+	}
+	if cfg.Monitor.FailoverTestsFor("de") != DefaultFailoverTests {
+		t.Fatalf("FailoverTestsFor(de) = %d, want %d", cfg.Monitor.FailoverTestsFor("de"), DefaultFailoverTests)
+	}
+
+	cleaned := CleanMonitor(Monitor{
+		SmartFailoverEnabled:     true,
+		FailoverServers:          []string{" NL ", "de", "nl", "", "REC", "fastest", "US"},
+		FailoverTestCounts:       map[string]int{" DE ": 9, "nl": 0, "fr": 3, "fastest": 2},
+		FailoverIntervalSec:      2,
+		AutoReconnectEnabled:     true,
+		AutoReconnectIntervalSec: 999,
+	})
+	if !slices.Equal(cleaned.FailoverServers, []string{"de", "nl", "us"}) {
+		t.Fatalf("cleaned servers = %v, want [de nl us]", cleaned.FailoverServers)
+	}
+	if cleaned.FailoverIntervalSec != MinMonitorIntervalSec || cleaned.AutoReconnectIntervalSec != MaxMonitorIntervalSec {
+		t.Fatalf("clamped intervals = %d, %d", cleaned.FailoverIntervalSec, cleaned.AutoReconnectIntervalSec)
+	}
+	if cleaned.FailoverTestsFor("de") != MaxFailoverTests || cleaned.FailoverTestsFor("NL") != MinFailoverTests || cleaned.FailoverTestsFor("fr") != 3 {
+		t.Fatalf("cleaned test counts = %+v", cleaned.FailoverTestCounts)
+	}
+
+	cfg.Monitor = cleaned
+	if err := Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, _, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reloaded.Monitor.SmartFailoverEnabled || !reloaded.Monitor.AutoReconnectEnabled || !slices.Equal(reloaded.Monitor.FailoverServers, []string{"de", "nl", "us"}) {
+		t.Fatalf("monitor round trip mismatch: %+v", reloaded.Monitor)
+	}
+	if reloaded.Monitor.FailoverTestsFor("de") != MaxFailoverTests || reloaded.Monitor.FailoverTestsFor("fr") != 3 {
+		t.Fatalf("monitor test counts round trip mismatch: %+v", reloaded.Monitor.FailoverTestCounts)
+	}
+
+	bad := Default()
+	bad.Monitor.FailoverIntervalSec = 1
+	if err := bad.Validate(); err == nil {
+		t.Fatal("expected Validate to reject interval below min")
+	}
+	bad = Default()
+	bad.Monitor.FailoverTestCounts = map[string]int{"de": 6}
+	if err := bad.Validate(); err == nil {
+		t.Fatal("expected Validate to reject failover test count above max")
+	}
+}

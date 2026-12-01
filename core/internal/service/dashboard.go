@@ -238,6 +238,7 @@ func (s *dashboardServer) handler() http.Handler {
 
 	mux.HandleFunc("GET /api/settings", s.handleSettingsGet)
 	mux.HandleFunc("PUT /api/settings", s.handleSettingsPut)
+	mux.HandleFunc("PUT /api/monitor", s.handleMonitorPut)
 	mux.HandleFunc("GET /api/locations", s.handleLocations)
 	mux.HandleFunc("POST /api/locations/ping", s.handleLocationPing)
 	mux.HandleFunc("GET /api/edges", s.handleEdges)
