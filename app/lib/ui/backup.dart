@@ -9,6 +9,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import 'design_system.dart';
 import 'widgets.dart';
 
 /// A backup file: the core's data folder (accounts and settings) as a
@@ -153,6 +154,9 @@ class _ImportDialog extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MinabRadii.sheet),
+      ),
       title: Text(l.backupImportTitle),
       content: SizedBox(
         width: 360,
@@ -182,13 +186,13 @@ class _ImportDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
+        MinabGhostButton(
+          label: l.cancel,
           onPressed: () => Navigator.pop(context, false),
-          child: Text(l.cancel),
         ),
-        FilledButton(
+        MinabPrimaryButton(
+          label: l.backupImportAction,
           onPressed: () => Navigator.pop(context, true),
-          child: Text(l.backupImportAction),
         ),
       ],
     );

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/ports.dart';
 import '../l10n/app_localizations.dart';
+import 'design_system.dart';
 
 /// Asks for a port: in place of [taken], with a free one filled in, or to
 /// change the [current] one, starting from it. The chosen port, or null
@@ -91,6 +92,9 @@ class _PortDialogState extends State<_PortDialog> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MinabRadii.sheet),
+      ),
       icon: const Icon(Icons.settings_ethernet_rounded),
       title: Text(l.portDialogTitle),
       content: SizedBox(
@@ -112,7 +116,9 @@ class _PortDialogState extends State<_PortDialog> {
               decoration: InputDecoration(
                 labelText: l.portLabel,
                 errorText: _error,
-                border: const OutlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(MinabRadii.button),
+                ),
               ),
               onChanged: (_) => setState(() => _error = null),
               onSubmitted: (_) => _submit(),
@@ -121,13 +127,13 @@ class _PortDialogState extends State<_PortDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        MinabGhostButton(
+          label: l.cancel,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l.cancel),
         ),
-        FilledButton(
+        MinabPrimaryButton(
+          label: l.save,
           onPressed: _checking ? null : _submit,
-          child: Text(l.save),
         ),
       ],
     );

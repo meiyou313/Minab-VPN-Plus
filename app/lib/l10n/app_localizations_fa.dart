@@ -1534,19 +1534,27 @@ class AppLocalizationsFa extends AppLocalizations {
   String get smartFailover => 'سوئیچ هوشمند خودکار';
 
   @override
-  String get smartFailoverHint => 'سرور متصل و سرورهای منتخب را در پس‌زمینه پایش می‌کند و وقتی قطعی سرور فعلی تایید شد، به سالم‌ترین سرور با کمترین پینگ سوئیچ می‌کند.';
+  String get smartFailoverHint =>
+      'سرور متصل و سرورهای منتخب را در پس‌زمینه پایش می‌کند و وقتی قطعی سرور فعلی تایید شد، به سالم‌ترین سرور با کمترین پینگ سوئیچ می‌کند.';
 
   @override
   String get autoReconnect => 'وصل دوباره خودکار';
 
   @override
-  String get autoReconnectHint => 'اتصال فعلی را به‌طور منظم تست می‌کند؛ پس از دو تست ناموفق پشت سر هم، قطع و بلافاصله به همان سرور وصل می‌شود.';
+  String get autoReconnectHint =>
+      'اتصال فعلی را به‌طور منظم تست می‌کند؛ پس از دو تست ناموفق پشت سر هم، قطع و بلافاصله به همان سرور وصل می‌شود.';
+
+  @override
+  String monitorInterval(int seconds) {
+    return 'بررسی هر $seconds ثانیه';
+  }
 
   @override
   String get failoverServers => 'سرورهای منتخب';
 
   @override
-  String get failoverServersHint => 'بعد از تست تاخیر، از مکان‌های بالا انتخاب کنید. برنامه به سالم‌ترین سرور با کمترین پینگ سوئیچ می‌کند.';
+  String get failoverServersHint =>
+      'بعد از تست تاخیر، از مکان‌های بالا انتخاب کنید. برنامه به سالم‌ترین سرور با کمترین پینگ سوئیچ می‌کند.';
 
   @override
   String get failoverTests => 'تعداد تست برای تایید قطعی';
@@ -1567,14 +1575,6 @@ class AppLocalizationsFa extends AppLocalizations {
   String get monitorReconnected => 'به همان سرور دوباره وصل شد';
 
   @override
-  String get monitorNoHealthyServer => 'وصل دوباره ناموفق بود و سرور سالمی پیدا نشد';
-
-  @override
-  String monitorInterval(int seconds) {
-    return 'بررسی هر $seconds ثانیه';
-  }
-
-  @override
   String monitorSwitching(String country) {
     return 'در حال سوئیچ به $country…';
   }
@@ -1583,6 +1583,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String monitorSwitchedTo(String country) {
     return 'به $country سوئیچ شد';
   }
+
+  @override
+  String get monitorNoHealthyServer =>
+      'وصل دوباره ناموفق بود و سرور سالمی پیدا نشد';
 
   @override
   String get dnsSummaryOk => 'DNS رمزنگاری‌شده کار می‌کند';
@@ -1721,7 +1725,8 @@ class AppLocalizationsFa extends AppLocalizations {
       'سرویس TUN از این برنامه جدیدتر است. برای استفاده از حالت TUN برنامه را به‌روز کنید.';
 
   @override
-  String get tunBusy => 'حالت TUN را نسخه دیگری از Minab VPN Plus استفاده می‌کند.';
+  String get tunBusy =>
+      'حالت TUN را نسخه دیگری از Minab VPN Plus استفاده می‌کند.';
 
   @override
   String get tunNoDriver =>
@@ -1747,7 +1752,8 @@ class AppLocalizationsFa extends AppLocalizations {
   String get tunServiceRemoved => 'سرویس TUN حذف شد.';
 
   @override
-  String get tunInstallPrompt => 'برای حالت TUN، سرویس Minab VPN Plus باید نصب شود.';
+  String get tunInstallPrompt =>
+      'برای حالت TUN، سرویس Minab VPN Plus باید نصب شود.';
 
   @override
   String get tunRemovePrompt =>

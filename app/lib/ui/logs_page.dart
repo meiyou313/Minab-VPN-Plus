@@ -10,6 +10,7 @@ import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import 'connections_view.dart';
+import 'design_system.dart';
 import 'format.dart';
 import 'widgets.dart';
 
@@ -246,7 +247,9 @@ class _LogsPageState extends State<LogsPage> {
       isDense: true,
       prefixIcon: const Icon(Icons.filter_list_rounded, size: 20),
       hintText: l.filter,
-      border: const OutlineInputBorder(),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(MinabRadii.button),
+      ),
     ),
     onChanged: (v) => setState(() => _text = v),
   );
@@ -266,7 +269,7 @@ class _LogsPageState extends State<LogsPage> {
         padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
         decoration: BoxDecoration(
           border: Border.all(color: theme.colorScheme.outline),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(MinabRadii.button),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -369,8 +372,14 @@ class _LogsPageState extends State<LogsPage> {
               child: Card(
                 margin: EdgeInsets.zero,
                 clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(MinabRadii.card),
+                ),
                 child: visible.isEmpty
-                    ? Center(child: Text(l.noLogs))
+                    ? MinabEmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: l.noLogs,
+                      )
                     : SelectionArea(
                         child: ListView.builder(
                           controller: _scroll,

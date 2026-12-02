@@ -7,6 +7,7 @@ import '../core/announcements.dart';
 import '../core/updates.dart';
 import '../l10n/app_localizations.dart';
 import '../platform.dart';
+import 'design_system.dart';
 import 'widgets.dart';
 
 /// Centers the message over the window without changing the page layout.
@@ -113,11 +114,21 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
         if (opened) {
           store.acknowledge(item);
         } else {
+          // The open failed: the button is done loading before the
+          // link is shown. Its loading spinner never settles, so
+          // leaving it on while the dialog is up would block a
+          // pumpAndSettle (and a person waiting on the dialog) for
+          // nothing. The dialog is modal, so the button cannot be
+          // tapped again while it is open.
+          if (mounted) setState(() => _opening = false);
           await showLink(context, action.url!);
         }
       }
     } on Exception {
-      if (mounted && action.url != null) await showLink(context, action.url!);
+      if (mounted && action.url != null) {
+        if (mounted) setState(() => _opening = false);
+        await showLink(context, action.url!);
+      }
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -169,7 +180,7 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                       clipBehavior: Clip.antiAlias,
                       color: scheme.surfaceContainerLowest,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(MinabRadii.sheet),
                         side: BorderSide(color: color.withValues(alpha: 0.18)),
                       ),
                       child: Padding(
@@ -186,7 +197,9 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                                   height: 46,
                                   decoration: BoxDecoration(
                                     color: color.withValues(alpha: 0.10),
-                                    borderRadius: BorderRadius.circular(14),
+                                    borderRadius: BorderRadius.circular(
+                                      MinabSpacing.md,
+                                    ),
                                   ),
                                   child: Icon(icon, color: color, size: 25),
                                 ),
@@ -238,40 +251,21 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                             ),
                             if (item.action case final action?) ...[
                               const SizedBox(height: 24),
-                              FilledButton.icon(
-                                onPressed: _opening
-                                    ? null
-                                    : () => unawaited(_act(store, item)),
-                                style: FilledButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 18,
-                                    vertical: 15,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                icon: Icon(
-                                  action.type == 'navigate'
-                                      ? Icons.system_update_alt_rounded
-                                      : Icons.open_in_new_rounded,
-                                  size: 19,
-                                ),
-                                label: Text(translated(action.label, language)),
+                              MinabPrimaryButton(
+                                label: translated(action.label, language),
+                                icon: action.type == 'navigate'
+                                    ? Icons.system_update_alt_rounded
+                                    : Icons.open_in_new_rounded,
+                                loading: _opening,
+                                onPressed: () => unawaited(_act(store, item)),
+                                expanded: true,
                               ),
                             ] else if (item.dismissible) ...[
                               const SizedBox(height: 24),
-                              OutlinedButton(
+                              MinabGhostButton(
+                                label: l.close,
                                 onPressed: () => store.dismiss(item),
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 14,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                child: Text(l.close),
+                                expanded: true,
                               ),
                             ],
                           ],

@@ -2763,6 +2763,12 @@ abstract class AppLocalizations {
   /// **'Test the current connection regularly; after two failed tests in a row, disconnect and immediately reconnect to the same server.'**
   String get autoReconnectHint;
 
+  /// No description provided for @monitorInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Check every {seconds} seconds'**
+  String monitorInterval(int seconds);
+
   /// No description provided for @failoverServers.
   ///
   /// In en, this message translates to:
@@ -2811,18 +2817,6 @@ abstract class AppLocalizations {
   /// **'Reconnected to the same server'**
   String get monitorReconnected;
 
-  /// No description provided for @monitorNoHealthyServer.
-  ///
-  /// In en, this message translates to:
-  /// **'Reconnect failed and no healthy server was found'**
-  String get monitorNoHealthyServer;
-
-  /// No description provided for @monitorInterval.
-  ///
-  /// In en, this message translates to:
-  /// **'Check every {seconds} seconds'**
-  String monitorInterval(int seconds);
-
   /// No description provided for @monitorSwitching.
   ///
   /// In en, this message translates to:
@@ -2834,6 +2828,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Switched to {country}'**
   String monitorSwitchedTo(String country);
+
+  /// No description provided for @monitorNoHealthyServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect failed and no healthy server was found'**
+  String get monitorNoHealthyServer;
 
   /// No description provided for @dnsSummaryOk.
   ///

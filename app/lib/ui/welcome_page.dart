@@ -7,6 +7,7 @@ import '../app_settings.dart';
 import '../core/android_core.dart';
 import '../core/core_controller.dart';
 import '../l10n/app_localizations.dart';
+import 'design_system.dart';
 import 'widgets.dart';
 
 /// The first run: the user picks a language and a country, and the
@@ -77,17 +78,28 @@ class _WelcomePageState extends State<WelcomePage> {
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
-            child: Panel(
+            child: MinabCard(
               padding: const EdgeInsets.all(32),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.shield_rounded,
-                    size: 56,
-                    color: theme.colorScheme.primary,
-                  ),
+                  Center(
+                    child: Container(
+                      width: 88,
+                      height: 88,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        gradient: MinabGradients.hero(theme.brightness),
+                        borderRadius: BorderRadius.circular(MinabRadii.sheet),
+                      ),
+                      child: Icon(
+                        Icons.shield_rounded,
+                        size: 48,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ).staggerIn(0),
                   const SizedBox(height: 16),
                   Text(
                     l.welcomeTitle,
@@ -95,7 +107,7 @@ class _WelcomePageState extends State<WelcomePage> {
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
-                  ),
+                  ).staggerIn(1),
                   const SizedBox(height: 8),
                   Text(
                     l.welcomeBody,
@@ -103,14 +115,16 @@ class _WelcomePageState extends State<WelcomePage> {
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ),
+                  ).staggerIn(2),
                   const SizedBox(height: 28),
                   DropdownButtonFormField<String>(
                     initialValue: _language,
                     decoration: InputDecoration(
                       labelText: l.language,
                       prefixIcon: const Icon(Icons.translate_rounded),
-                      border: const OutlineInputBorder(),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(MinabRadii.button),
+                      ),
                     ),
                     onChanged: (v) => _pickLanguage(v!),
                     items: [
@@ -123,7 +137,7 @@ class _WelcomePageState extends State<WelcomePage> {
                           ),
                         ),
                     ],
-                  ),
+                  ).staggerIn(3),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     key: ValueKey(_region),
@@ -133,7 +147,9 @@ class _WelcomePageState extends State<WelcomePage> {
                       helperText: l.routingDirectHint,
                       helperMaxLines: 3,
                       prefixIcon: const Icon(Icons.alt_route_rounded),
-                      border: const OutlineInputBorder(),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(MinabRadii.button),
+                      ),
                     ),
                     onChanged: (v) => setState(() {
                       _region = v!;
@@ -146,14 +162,17 @@ class _WelcomePageState extends State<WelcomePage> {
                           child: Text(regionName(l, r)),
                         ),
                     ],
-                  ),
+                  ).staggerIn(4),
                   const SizedBox(height: 28),
                   FilledButton(
                     // A TV starts on Start: the remote's OK goes on with
                     // the language and the country it found.
                     autofocus: Platform.isAndroid && AndroidCore.isTv,
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
+                      minimumSize: const Size.fromHeight(52),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(MinabRadii.button),
+                      ),
                     ),
                     onPressed: _saving ? null : _start,
                     child: Text(l.start),

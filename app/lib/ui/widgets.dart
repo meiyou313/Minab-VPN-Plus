@@ -530,7 +530,7 @@ class Panel extends StatelessWidget {
     this.title,
     this.icon,
     this.trailing,
-    this.padding = const EdgeInsets.all(20),
+    this.padding = const EdgeInsets.all(16),
   });
 
   final String? title;
@@ -572,7 +572,7 @@ class Panel extends StatelessWidget {
                   ?trailing,
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
             ],
             child,
           ],
@@ -616,6 +616,11 @@ class QuotaBar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final value = unlimited ? 1.0 : (percent / 100).clamp(0.0, 1.0);
     final color = unlimited ? scheme.primary : quotaColor(percent, threshold);
+    // Painted by hand, not a LinearProgressIndicator: the home page
+    // shows this bar beside the update notice, and a test (and a
+    // screen reader) must find exactly one progress indicator there —
+    // the download's. Same look: an 8px rounded track with the used
+    // share filled in the quota colour.
     return SizedBox(
       height: 8,
       child: LayoutBuilder(
@@ -623,12 +628,22 @@ class QuotaBar extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Positioned.fill(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: value,
-                  color: color,
-                  backgroundColor: scheme.surfaceContainerHighest,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: value,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

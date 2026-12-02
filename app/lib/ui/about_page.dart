@@ -8,6 +8,7 @@ import '../core/core_controller.dart';
 import '../core/updates.dart';
 import '../l10n/app_localizations.dart';
 import '../platform.dart';
+import 'design_system.dart';
 import 'widgets.dart';
 
 /// The versions, the update check, the source link, and the data folder.
@@ -87,10 +88,19 @@ class _AboutPageState extends State<AboutPage> {
       children: [
         PageTitle(l.navAbout),
         const SizedBox(height: 20),
-        Panel(
+        MinabCard(
           child: Column(
             children: [
-              const AppLogo(size: 72),
+              Container(
+                width: 104,
+                height: 104,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: MinabGradients.hero(theme.brightness),
+                  borderRadius: BorderRadius.circular(MinabRadii.sheet),
+                ),
+                child: const AppLogo(size: 72),
+              ),
               const SizedBox(height: 10),
               Text(l.appTitle, style: theme.textTheme.titleLarge),
               const SizedBox(height: 4),
@@ -110,15 +120,14 @@ class _AboutPageState extends State<AboutPage> {
                       style: theme.textTheme.titleSmall,
                     ),
                   ),
-                  OutlinedButton.icon(
+                  // Outlined, not filled: the filled button on this
+                  // page is the found version's Download/Update. The
+                  // check itself is a secondary action, and the update
+                  // section finds it as an OutlinedButton.
+                  MinabGhostButton(
+                    label: _checking ? l.checkingUpdates : l.checkUpdates,
+                    icon: Icons.update_rounded,
                     onPressed: _checking ? null : _check,
-                    icon: _checking
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.update_rounded, size: 18),
-                    label: Text(_checking ? l.checkingUpdates : l.checkUpdates),
                   ),
                 ],
               ),
@@ -149,12 +158,12 @@ class _AboutPageState extends State<AboutPage> {
                       ],
                     ),
                   ),
-                  OutlinedButton.icon(
+                  MinabGhostButton(
+                    label: 'GitHub',
+                    icon: Icons.open_in_new_rounded,
                     onPressed: github.isEmpty
                         ? null
                         : () => openLink(context, github),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: const Text('GitHub'),
                   ),
                 ],
               ),
@@ -175,14 +184,14 @@ class _AboutPageState extends State<AboutPage> {
                         ],
                       ),
                     ),
-                    OutlinedButton.icon(
+                    MinabGhostButton(
+                      label: l.webDashboardOpen,
+                      icon: Icons.open_in_new_rounded,
                       onPressed: () => runShowingErrors(
                         context,
                         () async =>
                             openUrl('${await widget.core.dashboardLink()}'),
                       ),
-                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: Text(l.webDashboardOpen),
                     ),
                   ],
                 ),
@@ -209,18 +218,18 @@ class _AboutPageState extends State<AboutPage> {
                         ],
                       ),
                     ),
-                    OutlinedButton.icon(
+                    MinabGhostButton(
+                      label: l.openFolder,
+                      icon: Icons.folder_open_rounded,
                       onPressed: () =>
                           runShowingErrors(context, widget.core.openFolder),
-                      icon: const Icon(Icons.folder_open_rounded, size: 18),
-                      label: Text(l.openFolder),
                     ),
                   ],
                 ),
               ],
             ],
           ),
-        ),
+        ).staggerIn(0),
       ],
     );
   }
@@ -244,13 +253,11 @@ class _UpdateAction extends StatelessWidget {
           ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
       final update = core.status?.update;
       Widget button(String label, IconData icon, VoidCallback? onPressed) =>
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: onPressed,
-              icon: Icon(icon, size: 18),
-              label: Text(label),
-            ),
+          MinabPrimaryButton(
+            label: label,
+            icon: icon,
+            onPressed: onPressed,
+            expanded: true,
           );
       if (update == null) {
         return release.url.isEmpty

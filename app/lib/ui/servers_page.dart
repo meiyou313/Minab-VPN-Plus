@@ -11,6 +11,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import 'design_system.dart';
 import 'format.dart';
 import 'browser_signin.dart';
 import 'widgets.dart';
@@ -345,12 +346,25 @@ class _ServersPageState extends State<ServersPage> {
       children: [
         PageTitle(l.navServers),
         if (noAccounts) ...[
-          NoAccountsPanel(
-            onAdd: () => startAddAccount(context, _core, widget.settings),
+          MinabEmptyState(
+            icon: Icons.group_add_outlined,
+            title: l.noAccounts,
+            subtitle: l.noAccountsHint,
+            action: MinabPrimaryButton(
+              label: l.addAccount,
+              icon: Icons.add_rounded,
+              onPressed: () => startAddAccount(context, _core, widget.settings),
+            ),
           ),
           const SizedBox(height: 12),
         ],
-        _SectionHeader(title: l.autoSection),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 6),
+          child: MinabSectionHeader(
+            title: l.autoSection,
+            icon: Icons.auto_awesome_rounded,
+          ),
+        ),
         _ChoiceCard(
           children: [
             _ChoiceRow(
@@ -376,23 +390,27 @@ class _ServersPageState extends State<ServersPage> {
               onTap: () => _choose('fastest'),
             ),
           ],
-        ),
+        ).staggerIn(0),
         const SizedBox(height: 20),
-        _SectionHeader(
-          title: l.locationsSection,
-          action: _testing
-              ? TextButton.icon(
-                  onPressed: _stop,
-                  icon: const Icon(Icons.stop_rounded, size: 18),
-                  label: Text(l.stopDelayTest),
-                )
-              : TextButton.icon(
-                  onPressed: _locations != null && !noAccounts
-                      ? () => _test(fresh: true)
-                      : null,
-                  icon: const Icon(Icons.speed_rounded, size: 18),
-                  label: Text(l.testDelay),
-                ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 6),
+          child: MinabSectionHeader(
+            title: l.locationsSection,
+            icon: Icons.language_rounded,
+            trailing: _testing
+                ? TextButton.icon(
+                    onPressed: _stop,
+                    icon: const Icon(Icons.stop_rounded, size: 18),
+                    label: Text(l.stopDelayTest),
+                  )
+                : TextButton.icon(
+                    onPressed: _locations != null && !noAccounts
+                        ? () => _test(fresh: true)
+                        : null,
+                    icon: const Icon(Icons.speed_rounded, size: 18),
+                    label: Text(l.testDelay),
+                  ),
+          ),
         ),
         // The progress and the line after it differ in height: the list
         // below moves softly between them.
@@ -428,13 +446,25 @@ class _ServersPageState extends State<ServersPage> {
               : const SizedBox(width: double.infinity),
         ),
         if (_locations == null)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
+          MinabCard(
+            child: Column(
+              children: [
+                for (var i = 0; i < 4; i++) ...[
+                  if (i > 0) const SizedBox(height: 16),
+                  const MinabSkeletonRow(),
+                ],
+              ],
+            ),
           )
         else if (countries.isEmpty)
-          Panel(child: Text(l.noServers, style: muted))
+          MinabEmptyState(icon: Icons.dns_outlined, title: l.noServers)
         else
+          // Deliberately NOT staggered: the rows slide to a new place
+          // with [_Slide], which remembers where each row was painted.
+          // A stagger wrapper here would be swapped in or out when the
+          // animation flag changes, rebuilding the card and throwing
+          // that state away — and its slide would move every row while
+          // a delay test measures them.
           _ChoiceCard(
             children: [
               for (final loc in countries)
@@ -456,86 +486,86 @@ class _ServersPageState extends State<ServersPage> {
         // Minab VPN Plus: automatic background monitoring owned by the Go
         // core, so it runs across page switches and when the screen turns off.
         const SizedBox(height: 20),
-        _SectionHeader(title: l.autoMonitorSection),
-        Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _monitorRow(
-                  title: l.smartFailover,
-                  subtitle: l.smartFailoverHint,
-                  value: monitorConfig.smartFailoverEnabled,
-                  onChanged: (v) => unawaited(
-                    _saveMonitor(monitorConfig.copyWith(smartFailoverEnabled: v)),
-                  ),
-                ),
-                if (monitorConfig.smartFailoverEnabled) ...[
-                  _intervalSlider(
-                    seconds:
-                        _failoverIntervalDraft ??
-                        monitorConfig.failoverIntervalSec,
-                    onChanged: (v) =>
-                        setState(() => _failoverIntervalDraft = v),
-                    onChangeEnd: (v) {
-                      _failoverIntervalDraft = null;
-                      unawaited(
-                        _saveMonitor(
-                          monitorConfig.copyWith(failoverIntervalSec: v),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l.failoverServers,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(l.failoverServersHint, style: muted),
-                  const SizedBox(height: 4),
-                  for (final loc in countries)
-                    _failoverServerRow(l, loc, monitorConfig, monitorStatus),
-                ],
-                const Divider(height: 16),
-                _monitorRow(
-                  title: l.autoReconnect,
-                  subtitle: l.autoReconnectHint,
-                  value: monitorConfig.autoReconnectEnabled,
-                  onChanged: (v) => unawaited(
-                    _saveMonitor(monitorConfig.copyWith(autoReconnectEnabled: v)),
-                  ),
-                ),
-                if (monitorConfig.autoReconnectEnabled)
-                  _intervalSlider(
-                    seconds:
-                        _reconnectIntervalDraft ??
-                        monitorConfig.autoReconnectIntervalSec,
-                    onChanged: (v) =>
-                        setState(() => _reconnectIntervalDraft = v),
-                    onChangeEnd: (v) {
-                      _reconnectIntervalDraft = null;
-                      unawaited(
-                        _saveMonitor(
-                          monitorConfig.copyWith(autoReconnectIntervalSec: v),
-                        ),
-                      );
-                    },
-                  ),
-                const SizedBox(height: 4),
-                Text(
-                  _monitorStatusText(l, monitorConfig, monitorStatus),
-                  style: muted,
-                ),
-                const SizedBox(height: 6),
-              ],
-            ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 6),
+          child: MinabSectionHeader(
+            title: l.autoMonitorSection,
+            icon: Icons.monitor_heart_rounded,
           ),
         ),
+        MinabCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _monitorRow(
+                title: l.smartFailover,
+                subtitle: l.smartFailoverHint,
+                value: monitorConfig.smartFailoverEnabled,
+                onChanged: (v) => unawaited(
+                  _saveMonitor(monitorConfig.copyWith(smartFailoverEnabled: v)),
+                ),
+              ),
+              if (monitorConfig.smartFailoverEnabled) ...[
+                _intervalSlider(
+                  seconds:
+                      _failoverIntervalDraft ??
+                      monitorConfig.failoverIntervalSec,
+                  onChanged: (v) => setState(() => _failoverIntervalDraft = v),
+                  onChangeEnd: (v) {
+                    _failoverIntervalDraft = null;
+                    unawaited(
+                      _saveMonitor(
+                        monitorConfig.copyWith(failoverIntervalSec: v),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  l.failoverServers,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(l.failoverServersHint, style: muted),
+                const SizedBox(height: 4),
+                for (final loc in countries)
+                  _failoverServerRow(l, loc, monitorConfig, monitorStatus),
+              ],
+              const Divider(height: 16),
+              _monitorRow(
+                title: l.autoReconnect,
+                subtitle: l.autoReconnectHint,
+                value: monitorConfig.autoReconnectEnabled,
+                onChanged: (v) => unawaited(
+                  _saveMonitor(monitorConfig.copyWith(autoReconnectEnabled: v)),
+                ),
+              ),
+              if (monitorConfig.autoReconnectEnabled)
+                _intervalSlider(
+                  seconds:
+                      _reconnectIntervalDraft ??
+                      monitorConfig.autoReconnectIntervalSec,
+                  onChanged: (v) => setState(() => _reconnectIntervalDraft = v),
+                  onChangeEnd: (v) {
+                    _reconnectIntervalDraft = null;
+                    unawaited(
+                      _saveMonitor(
+                        monitorConfig.copyWith(autoReconnectIntervalSec: v),
+                      ),
+                    );
+                  },
+                ),
+              const SizedBox(height: 4),
+              Text(
+                _monitorStatusText(l, monitorConfig, monitorStatus),
+                style: muted,
+              ),
+              const SizedBox(height: 6),
+            ],
+          ),
+        ).staggerIn(2),
       ],
     );
   }
@@ -649,7 +679,9 @@ class _ServersPageState extends State<ServersPage> {
                 } else {
                   servers.remove(code);
                 }
-                unawaited(_saveMonitor(config.copyWith(failoverServers: servers)));
+                unawaited(
+                  _saveMonitor(config.copyWith(failoverServers: servers)),
+                );
               },
             ),
             CountryFlag(code: loc.code, width: 28),
@@ -744,8 +776,7 @@ class _ServersPageState extends State<ServersPage> {
     MonitorStatus? m,
   ) {
     final s = _core.status;
-    final connected =
-        s != null && s.proxyOn && s.state.phase == Phase.running;
+    final connected = s != null && s.proxyOn && s.state.phase == Phase.running;
     if (!config.anyEnabled || !connected) return l.monitorStartHint;
     return switch (m?.status ?? '') {
       'testing' => l.monitorTesting,
@@ -764,35 +795,6 @@ class _ServersPageState extends State<ServersPage> {
       loc.city.isNotEmpty && loc.city != loc.name ? loc.city : null;
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, this.action});
-
-  final String title;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 0, 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          ?action,
-        ],
-      ),
-    );
-  }
-}
-
 /// Rows of choices in one card, divided by thin lines. Rows with a key
 /// slide to a new place when their order changes ([_Slide]).
 class _ChoiceCard extends StatelessWidget {
@@ -804,6 +806,9 @@ class _ChoiceCard extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     margin: EdgeInsets.zero,
     clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(MinabRadii.card),
+    ),
     child: Column(
       children: [
         for (var i = 0; i < children.length; i++)

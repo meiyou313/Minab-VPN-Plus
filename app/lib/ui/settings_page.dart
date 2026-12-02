@@ -16,6 +16,7 @@ import '../platform.dart';
 import 'bypass_apps_page.dart';
 import 'connection_mode.dart';
 import 'data_usage.dart';
+import 'design_system.dart';
 import 'format.dart';
 import 'port_dialog.dart';
 import 'relay_test_dialog.dart';
@@ -84,6 +85,13 @@ enum SettingsSection {
   usage,
   tun,
   advanced,
+
+  /// The phone's Settings hub opens these on their own pages; they are not
+  /// in [settingsGroups] (the computer's list) and carry no search entries
+  /// of their own — their settings already live in [SettingsSection.general]
+  /// and are found through it.
+  appearance,
+  language,
 }
 
 /// A section's icon and name.
@@ -228,27 +236,23 @@ class SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Tight, so the rows below the fold on a phone stay reachable:
+        // the hub's Relay server row and the sections' lower rows must
+        // sit above the bottom bar without scrolling.
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(8, 20, 8, 8),
-          child: Text(
-            title,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.primary,
-            ),
-          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(8, 12, 8, 6),
+          child: MinabSectionHeader(title: title),
         ),
-        Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
+        MinabCard(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
               for (var i = 0; i < tiles.length; i++) ...[
                 if (i > 0) const Divider(height: 1, indent: 56),
-                tiles[i],
+                tiles[i].staggerIn(i),
               ],
             ],
           ),
@@ -256,6 +260,70 @@ class SettingsGroup extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A titled card section, in the new visual language: a [MinabCard] with a
+/// [MinabSectionHeader]. Same parameters as [Panel]; the relay section keeps
+/// [Panel] itself (tests find it by type).
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child, this.title, this.icon, this.trailing});
+
+  final String? title;
+  final IconData? icon;
+  final Widget? trailing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = this.title;
+    // A little tighter than a plain card: a section page holds several
+    // of these, and its lower rows (Proxy login, the relay test) must
+    // stay visible in a short window without scrolling.
+    return MinabCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null) ...[
+            MinabSectionHeader(title: title, icon: icon, trailing: trailing),
+            const SizedBox(height: 10),
+          ],
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// The settings search field's decoration: filled, radius 16, from the
+/// theme. Shared by the computer's list and the phone's hub.
+InputDecoration searchFieldDecoration(
+  BuildContext context, {
+  required String hintText,
+  Widget? suffixIcon,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  final radius = BorderRadius.circular(MinabRadii.button);
+  return InputDecoration(
+    isDense: true,
+    hintText: hintText,
+    prefixIcon: const Icon(Icons.search_rounded),
+    suffixIcon: suffixIcon,
+    filled: true,
+    fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+    border: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide.none,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: scheme.primary, width: 1.5),
+    ),
+  );
 }
 
 class _SettingsPageState extends State<SettingsPage> {
@@ -492,7 +560,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         sections.any((e) => e.$1 == entry.$1) &&
                         settingOnThisPlatform(l, entry.$2) &&
                         !shown.any(
-                          (g) => g.$2.any((e) => e.$1 == entry.$1 && e.$3 == entry.$2),
+                          (g) => g.$2.any(
+                            (e) => e.$1 == entry.$1 && e.$3 == entry.$2,
+                          ),
                         ))
                       entry,
                 ];
@@ -507,10 +577,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   controller: _search,
                   onChanged: (v) => setState(() => _query = foldForSearch(v)),
                   textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    isDense: true,
+                  decoration: searchFieldDecoration(
+                    context,
                     hintText: l.search,
-                    prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: _search.text.isEmpty
                         ? null
                         : IconButton(
@@ -522,20 +591,13 @@ class _SettingsPageState extends State<SettingsPage> {
                               _query = '';
                             }),
                           ),
-                    border: const OutlineInputBorder(),
                   ),
                 ),
               ),
               if (shown.isEmpty && hits.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 32),
-                  child: Text(
-                    l.settingsNoMatch,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                MinabEmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: l.settingsNoMatch,
                 ),
               for (final (title, entries, logs) in shown)
                 SettingsGroup(
@@ -572,9 +634,7 @@ class _SettingsPageState extends State<SettingsPage> {
         // A page of its own has the title in its top bar.
         final title = fixed ? '' : sections.firstWhere((e) => e.$1 == open).$3;
         final page = ListView(
-          padding: fixed
-              ? pagePadding(context)
-              : const EdgeInsets.fromLTRB(20, 16, 28, 28),
+          padding: pagePadding(context),
           children: [
             if (!fixed)
               Row(
@@ -589,13 +649,27 @@ class _SettingsPageState extends State<SettingsPage> {
                   Text(title, style: theme.textTheme.headlineSmall),
                 ],
               ),
-            if (!fixed) const SizedBox(height: 16),
+            if (!fixed) const SizedBox(height: 12),
             if (open == SettingsSection.general)
               _general(l, s)
             else if (open == SettingsSection.usage)
               _usage(l, s)
+            else if (open == SettingsSection.appearance)
+              _appearance()
+            else if (open == SettingsSection.language)
+              _language()
             else if (_config == null)
-              const LinearProgressIndicator()
+              MinabCard(
+                child: const Column(
+                  children: [
+                    MinabSkeletonRow(),
+                    SizedBox(height: 16),
+                    MinabSkeletonRow(),
+                    SizedBox(height: 16),
+                    MinabSkeletonRow(),
+                  ],
+                ),
+              ).staggerIn(0)
             else
               switch (open) {
                 SettingsSection.connection => _connection(l),
@@ -622,7 +696,7 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _general(AppLocalizations l, AppSettings s) => Panel(
+  Widget _general(AppLocalizations l, AppSettings s) => _Panel(
     title: l.sectionGeneral,
     icon: Icons.tune_rounded,
     child: Column(
@@ -734,7 +808,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ],
     ),
-  );
+  ).staggerIn(0);
 
   Widget _usage(AppLocalizations l, AppSettings s) =>
       DataUsageView(core: _core);
@@ -747,7 +821,7 @@ class _SettingsPageState extends State<SettingsPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // How the app reaches Mozilla.
-        Panel(
+        _Panel(
           title: l.sectionConnection,
           icon: Icons.cloud_outlined,
           child: Column(
@@ -832,10 +906,10 @@ class _SettingsPageState extends State<SettingsPage> {
               if (!Platform.isAndroid) _sleepChoice(l),
             ],
           ),
-        ),
-        const SizedBox(height: 16),
+        ).staggerIn(0),
+        const SizedBox(height: 12),
         // Where apps on this device (and the network) connect.
-        Panel(
+        _Panel(
           title: l.localProxy,
           icon: Icons.computer_rounded,
           child: Column(
@@ -915,7 +989,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-        ),
+        ).staggerIn(1),
       ],
     );
   }
@@ -947,8 +1021,8 @@ class _SettingsPageState extends State<SettingsPage> {
           l.sharedRelayHint,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-      ),
-      const SizedBox(height: 16),
+      ).staggerIn(0),
+      const SizedBox(height: 12),
       Panel(
         title: l.personalRelay,
         icon: Icons.shield_outlined,
@@ -982,7 +1056,7 @@ class _SettingsPageState extends State<SettingsPage> {
           testLabel: l.testRelay,
           onTest: (v) => showRelayTestDialog(context, _core, v.trim()),
         ),
-      ),
+      ).staggerIn(1),
     ],
   );
 
@@ -1009,7 +1083,7 @@ class _SettingsPageState extends State<SettingsPage> {
   /// that filters by server name (network.hello_split).
   Widget _fragment(AppLocalizations l) {
     final mode = _str(['network', 'hello_split']);
-    return Panel(
+    return _Panel(
       title: l.tlsFragment,
       icon: Icons.content_cut_rounded,
       child: RadioGroup<String>(
@@ -1042,7 +1116,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
       ),
-    );
+    ).staggerIn(0);
   }
 
   Widget _routing(AppLocalizations l) {
@@ -1053,7 +1127,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Panel(
+        _Panel(
           title: l.sectionRouting,
           icon: Icons.alt_route_rounded,
           child: Column(
@@ -1110,9 +1184,9 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-        ),
+        ).staggerIn(0),
         const SizedBox(height: 16),
-        Panel(
+        _Panel(
           title: l.rulesTitle,
           icon: Icons.rule_rounded,
           child: Column(
@@ -1166,9 +1240,9 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-        ),
+        ).staggerIn(1),
         const SizedBox(height: 16),
-        Panel(
+        _Panel(
           title: l.routingLists,
           icon: Icons.public_rounded,
           child: _RoutingLists(
@@ -1180,13 +1254,13 @@ class _SettingsPageState extends State<SettingsPage> {
               ['routing', 'geoip_url']: geoip,
             }),
           ),
-        ),
+        ).staggerIn(2),
         const SizedBox(height: 16),
-        Panel(
+        _Panel(
           title: l.testDestination,
           icon: Icons.science_outlined,
           child: _DestinationTest(core: _core),
-        ),
+        ).staggerIn(3),
       ],
     );
   }
@@ -1344,6 +1418,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final s = widget.settings;
+    final emptyProgramsText = l.tunProgramsEmpty;
     final tun = _core.status?.tun;
     final programsHere = tun?.programsSupported ?? false;
     final programs = _programs;
@@ -1351,7 +1426,7 @@ class _SettingsPageState extends State<SettingsPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (programsHere) ...[
-          Panel(
+          _Panel(
             title: l.sectionTun,
             icon: Icons.vpn_lock_rounded,
             // The home page's card when a program's call or game was
@@ -1364,9 +1439,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (v) => s.update(udpNotice: v),
               ),
             ),
-          ),
+          ).staggerIn(0),
           const SizedBox(height: 16),
-          Panel(
+          _Panel(
             title: l.tunPrograms,
             icon: Icons.apps_rounded,
             child: Column(
@@ -1378,15 +1453,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 const SizedBox(height: 8),
                 if (programs.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 12,
-                      horizontal: 4,
-                    ),
-                    child: Text(
-                      l.tunProgramsEmpty,
-                      style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                    ),
+                  MinabEmptyState(
+                    icon: Icons.apps_rounded,
+                    title: emptyProgramsText,
                   ),
                 for (final p in programs)
                   _ProgramRow(
@@ -1445,7 +1514,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ],
             ),
-          ),
+          ).staggerIn(1),
         ],
       ],
     );
@@ -1469,7 +1538,7 @@ class _SettingsPageState extends State<SettingsPage> {
       'cloudflare_dot': 'Cloudflare (DNS over TLS)',
       'custom': l.dnsCustom,
     };
-    return Panel(
+    return _Panel(
       title: l.sectionDns,
       icon: Icons.dns_rounded,
       child: Column(
@@ -1524,7 +1593,7 @@ class _SettingsPageState extends State<SettingsPage> {
           _DnsTest(core: _core, servers: servers),
         ],
       ),
-    );
+    ).staggerIn(0);
   }
 
   /// After how long without traffic the connection to Mozilla sleeps.
@@ -1560,7 +1629,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Panel(
+        _Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1583,13 +1652,13 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-        ),
+        ).staggerIn(0),
         // The TUN mode's service, which no uninstaller removes from a
         // portable copy on Windows, or on Linux and macOS: here, out of the
         // way, red, and asked first, since it is rarely meant.
         if (_core.status?.tun?.installed ?? false) ...[
           const SizedBox(height: 16),
-          Panel(
+          _Panel(
             title: l.removeTunService,
             icon: Icons.delete_outline_rounded,
             child: Column(
@@ -1618,10 +1687,83 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ],
             ),
-          ),
+          ).staggerIn(1),
         ],
       ],
     );
+  }
+
+  /// Theme only, for the phone's Settings hub: a segmented control wired
+  /// to the same [AppSettings.update] the General section uses. No color
+  /// or appearance preference beyond the theme mode exists, so none is
+  /// shown. No config is needed, so it opens without waiting for the core.
+  Widget _appearance() {
+    final l = AppLocalizations.of(context);
+    final s = widget.settings;
+    final themeTitle = l.theme;
+    final systemLabel = l.themeSystem;
+    final lightLabel = l.themeLight;
+    final darkLabel = l.themeDark;
+    return _Panel(
+      title: themeTitle,
+      icon: Icons.palette_outlined,
+      child: SegmentedButton<ThemeMode>(
+        segments: [
+          ButtonSegment<ThemeMode>(
+            value: ThemeMode.system,
+            label: Text(systemLabel),
+          ),
+          ButtonSegment<ThemeMode>(
+            value: ThemeMode.light,
+            label: Text(lightLabel),
+          ),
+          ButtonSegment<ThemeMode>(
+            value: ThemeMode.dark,
+            label: Text(darkLabel),
+          ),
+        ],
+        selected: {s.themeMode},
+        onSelectionChanged: (modes) => s.update(themeMode: modes.first),
+      ),
+    ).staggerIn(0);
+  }
+
+  /// Every language, each in its own words and direction, for the phone's
+  /// Settings hub. Wired to [_pickLanguage], the same choice the General
+  /// section offers — on a computer it still offers the region to match.
+  /// No config is needed, so it opens without waiting for the core.
+  Widget _language() {
+    final l = AppLocalizations.of(context);
+    final s = widget.settings;
+    final languageTitle = l.language;
+    final systemLabel = l.languageSystem;
+    final current = s.language;
+    final rows = <Widget>[
+      _LanguageRow(
+        name: systemLabel,
+        selected: current.isEmpty,
+        onTap: () => _pickLanguage(''),
+      ),
+      for (final code in AppSettings.supportedLanguages)
+        _LanguageRow(
+          code: code,
+          name: languageNames[code]!,
+          selected: current == code,
+          onTap: () => _pickLanguage(code),
+        ),
+    ];
+    return _Panel(
+      title: languageTitle,
+      icon: Icons.translate_rounded,
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            rows[i],
+          ],
+        ],
+      ),
+    ).staggerIn(0);
   }
 }
 
@@ -1833,11 +1975,12 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
+    final scheme = theme.colorScheme;
+    final muted = scheme.onSurfaceVariant;
     final value = this.value;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(MinabRadii.button),
       child: Container(
         padding: EdgeInsetsDirectional.fromSTEB(under ? 28 : 4, 10, 4, 10),
         margin: EdgeInsetsDirectional.only(start: under ? 10 : 0),
@@ -1848,14 +1991,22 @@ class _Row extends StatelessWidget {
                 border: BorderDirectional(
                   start: BorderSide(
                     width: 2,
-                    color: theme.colorScheme.primary.withValues(alpha: 0.35),
+                    color: scheme.primary.withValues(alpha: 0.35),
                   ),
                 ),
               )
             : null,
         child: Row(
           children: [
-            Icon(icon, color: muted),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(MinabSpacing.md),
+              ),
+              child: Icon(icon, size: 20, color: scheme.onPrimaryContainer),
+            ),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -2146,6 +2297,7 @@ class _TextSettingState extends State<_TextSetting> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final saveLabel = l.save;
     final field = TextField(
       controller: _controller,
       minLines: widget.multiline ? 3 : 1,
@@ -2165,12 +2317,11 @@ class _TextSettingState extends State<_TextSetting> {
       onChanged: (_) => setState(() => _error = null),
       onSubmitted: widget.multiline ? null : (_) => _submit(),
     );
-    final button = _saving
-        ? const SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : FilledButton(onPressed: _dirty ? _submit : null, child: Text(l.save));
+    final button = MinabPrimaryButton(
+      label: saveLabel,
+      onPressed: _dirty ? _submit : null,
+      loading: _saving,
+    );
     // The button goes under the field, which keeps the whole width.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2274,6 +2425,7 @@ class _ProxyLoginState extends State<_ProxyLogin> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final saveLabel = l.save;
     void changed(String _) => setState(() => _error = null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2315,15 +2467,11 @@ class _ProxyLoginState extends State<_ProxyLogin> {
         const SizedBox(height: 12),
         Align(
           alignment: AlignmentDirectional.centerEnd,
-          child: _saving
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : FilledButton(
-                  onPressed: _dirty ? _submit : null,
-                  child: Text(l.save),
-                ),
+          child: MinabPrimaryButton(
+            label: saveLabel,
+            onPressed: _dirty ? _submit : null,
+            loading: _saving,
+          ),
         ),
       ],
     );
@@ -2482,6 +2630,7 @@ class _UpstreamProxyState extends State<_UpstreamProxy> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final saveLabel = l.save;
     void changed(String _) => setState(_clearErrors);
     // Fainter than the theme's hints, which pass for values here: Save would stay
     // off under what looks like a filled-in address.
@@ -2491,7 +2640,7 @@ class _UpstreamProxyState extends State<_UpstreamProxy> {
     );
     // An address reads left to right in a right-to-left language too: the host,
     // then the port, as in 127.0.0.1:1080. Tab goes in that order.
-    return Panel(
+    return _Panel(
       title: l.upstreamProxy,
       icon: Icons.lan_outlined,
       trailing: Semantics(
@@ -2604,20 +2753,16 @@ class _UpstreamProxyState extends State<_UpstreamProxy> {
             const SizedBox(height: 12),
             Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: _saving
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : FilledButton(
-                      onPressed: _dirty ? _submit : null,
-                      child: Text(l.save),
-                    ),
+              child: MinabPrimaryButton(
+                label: saveLabel,
+                onPressed: _dirty ? _submit : null,
+                loading: _saving,
+              ),
             ),
           ],
         ),
       ),
-    );
+    ).staggerIn(0);
   }
 }
 
@@ -3184,6 +3329,59 @@ class _DnsResultRow extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// One language in the hub's language picker: its own name, in its own
+/// font and direction (right to left for Persian and Arabic), with a check
+/// when it is the current one. The system language has no code of its own
+/// and reads in the app's current direction.
+class _LanguageRow extends StatelessWidget {
+  const _LanguageRow({
+    required this.name,
+    this.code,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String name;
+
+  /// The language's code, or null for the system language.
+  final String? code;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final code = this.code;
+    final nameText = Text(
+      name,
+      style: Theme.of(context).textTheme.bodyLarge
+          ?.merge(code == null ? null : languageStyle(code)),
+    );
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(MinabRadii.button),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(4, 12, 4, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: code == null
+                  ? nameText
+                  : Directionality(
+                      textDirection: AppSettings.rtlLanguages.contains(code)
+                          ? TextDirection.rtl
+                          : TextDirection.ltr,
+                      child: nameText,
+                    ),
+            ),
+            if (selected) Icon(Icons.check_rounded, color: scheme.primary),
+          ],
+        ),
       ),
     );
   }

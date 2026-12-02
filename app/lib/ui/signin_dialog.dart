@@ -10,6 +10,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import 'design_system.dart';
 import 'format.dart';
 import 'widgets.dart';
 
@@ -246,6 +247,9 @@ class _SignInDialogState extends State<_SignInDialog> {
     return AlertDialog(
       // A phone's keyboard leaves little room: the content scrolls.
       scrollable: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MinabRadii.sheet),
+      ),
       alignment: tv ? Alignment.topCenter : null,
       insetPadding: tv
           ? const EdgeInsets.fromLTRB(40, 12, 40, 12)
@@ -265,34 +269,30 @@ class _SignInDialogState extends State<_SignInDialog> {
       ),
       actions: [
         if (done)
-          FilledButton(onPressed: _close, child: Text(l.done))
+          MinabPrimaryButton(label: l.done, onPressed: _close)
         else ...[
-          TextButton(
+          MinabGhostButton(
+            label: failed ? l.close : l.cancel,
             onPressed: _close,
-            child: Text(failed ? l.close : l.cancel),
           ),
           if (noPassword)
-            FilledButton.icon(
+            MinabPrimaryButton(
+              label: l.setPasswordButton,
+              icon: Icons.open_in_new_rounded,
               onPressed: () => openLink(context, firefoxAccountSetPasswordUrl),
-              icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: Text(l.setPasswordButton),
             )
           else if (failed)
-            FilledButton(onPressed: _restart, child: Text(l.tryAgain))
+            MinabPrimaryButton(label: l.tryAgain, onPressed: _restart)
           else if (s == null)
-            FilledButton(
+            MinabPrimaryButton(
+              label: l.signIn,
+              loading: _sending || _checking != null,
               onPressed: _sending || _checking != null ? null : _start,
-              child: _sending || _checking != null
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(l.signIn),
             )
           else if (s.needsAnswer)
-            FilledButton(
+            MinabPrimaryButton(
+              label: l.continueLabel,
               onPressed: _sending ? null : _submitAnswer,
-              child: Text(l.continueLabel),
             ),
         ],
       ],
@@ -326,7 +326,9 @@ class _SignInDialogState extends State<_SignInDialog> {
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
                 labelText: l.email,
-                border: const OutlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(MinabRadii.button),
+                ),
               ),
               validator: (v) => (v ?? '').contains('@') ? null : l.emailInvalid,
             ),
@@ -343,7 +345,9 @@ class _SignInDialogState extends State<_SignInDialog> {
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
                 labelText: l.password,
-                border: const OutlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(MinabRadii.button),
+                ),
                 suffixIcon: IconButton(
                   tooltip: _showPassword ? l.hide : l.show,
                   icon: Icon(
@@ -373,10 +377,10 @@ class _SignInDialogState extends State<_SignInDialog> {
               const SizedBox(height: 8),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton.icon(
+                child: MinabGhostButton(
+                  label: l.createAccountButton,
+                  icon: Icons.open_in_new_rounded,
                   onPressed: () => openLink(context, firefoxAccountSignUpUrl),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  label: Text(l.createAccountButton),
                 ),
               ),
             ],
@@ -493,7 +497,9 @@ class _SignInDialogState extends State<_SignInDialog> {
               labelText: s.step == SignInStep.needCaptcha
                   ? l.captchaLabel
                   : l.codeLabel,
-              border: const OutlineInputBorder(),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(MinabRadii.button),
+              ),
             ),
             onSubmitted: (_) => _submitAnswer(),
           ),
@@ -551,7 +557,7 @@ class _Captcha extends StatelessWidget {
     try {
       final bytes = base64Decode(dataUrl.substring(comma + 1));
       return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(MinabSpacing.md),
         child: Image.memory(bytes, height: 120, fit: BoxFit.contain),
       );
     } on FormatException {
@@ -570,7 +576,7 @@ class _ErrorBox extends StatelessWidget {
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: StatusColors.bad.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(MinabSpacing.md),
     ),
     child: Text(
       message,

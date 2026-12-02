@@ -11,6 +11,7 @@ import '../l10n/app_localizations.dart';
 import 'about_page.dart';
 import 'announcement_panel.dart';
 import 'accounts_page.dart';
+import 'design_system.dart';
 import 'focus_ring.dart';
 import 'format.dart';
 import 'logs_page.dart';
@@ -22,56 +23,10 @@ import 'settings_page.dart';
 import 'welcome_page.dart';
 import 'widgets.dart';
 
-ThemeData _theme(Brightness brightness, Locale locale) {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF5B5BD6),
-    brightness: brightness,
-  );
-  final dark = brightness == Brightness.dark;
-  // Bundled Inter for English, Vazirmatn for Persian and Arabic, and the
-  // platform's typography for the remaining languages.
-  final font = languageFont(locale.languageCode);
-  final theme = ThemeData(
-    colorScheme: scheme,
-    fontFamily: font,
-    scaffoldBackgroundColor: dark
-        ? const Color(0xFF111218)
-        : const Color(0xFFF5F5FA),
-    cardTheme: CardThemeData(
-      elevation: 0,
-      color: dark ? const Color(0xFF1A1B23) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
-      ),
-    ),
-  );
-  return theme.copyWith(
-    navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: dark ? const Color(0xFF15161D) : const Color(0xFFECECF4),
-      // NavigationRail replaces DefaultTextStyle, so retain the resolved
-      // platform font instead of letting a null family choose a fallback.
-      selectedLabelTextStyle: theme.textTheme.labelLarge!.copyWith(
-        fontSize: 15.5,
-        fontWeight: FontWeight.w700,
-        color: scheme.onSurface,
-      ),
-      unselectedLabelTextStyle: theme.textTheme.labelLarge!.copyWith(
-        fontSize: 15.5,
-        fontWeight: FontWeight.w600,
-        color: scheme.onSurfaceVariant,
-      ),
-      selectedIconTheme: IconThemeData(
-        size: 24,
-        color: scheme.onSecondaryContainer,
-      ),
-      unselectedIconTheme: IconThemeData(
-        size: 24,
-        color: scheme.onSurfaceVariant,
-      ),
-    ),
-  );
-}
+ThemeData _theme(Brightness brightness, Locale locale) =>
+    brightness == Brightness.dark
+        ? MinabTheme.dark(locale)
+        : MinabTheme.light(locale);
 
 class VpnApp extends StatelessWidget {
   const VpnApp({

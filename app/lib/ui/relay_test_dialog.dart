@@ -8,6 +8,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/relay_test.dart';
 import '../l10n/app_localizations.dart';
+import 'design_system.dart';
 import 'widgets.dart';
 
 Future<void> showRelayTestDialog(
@@ -137,22 +138,25 @@ class _RelayTestDialogState extends State<_RelayTestDialog> {
         : result?.ok == true
         ? l.relayTestPassed
         : l.relayTestFailed;
-    final copy = TextButton.icon(
+    final copy = MinabGhostButton(
+      label: l.relayTestCopy,
+      icon: Icons.copy_all_outlined,
       onPressed: _report.isEmpty
           ? null
           : () => Clipboard.setData(ClipboardData(text: _report)),
-      icon: const Icon(Icons.copy_all_outlined),
-      label: Text(l.relayTestCopy, textAlign: TextAlign.center),
     );
-    final retry = TextButton(
+    final retry = MinabGhostButton(
+      label: l.retry,
       onPressed: _running ? null : () => _run(),
-      child: Text(l.retry, textAlign: TextAlign.center),
     );
-    final close = FilledButton(
+    final close = MinabPrimaryButton(
+      label: l.close,
       onPressed: () => Navigator.pop(context),
-      child: Text(l.close),
     );
     return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MinabRadii.sheet),
+      ),
       insetPadding: EdgeInsets.symmetric(
         horizontal: compact ? 16 : 40,
         vertical: 24,
@@ -193,7 +197,7 @@ class _RelayTestDialogState extends State<_RelayTestDialog> {
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surfaceContainerLow,
                   border: Border.all(color: theme.colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(MinabSpacing.md),
                 ),
                 child: Directionality(
                   textDirection: TextDirection.ltr,

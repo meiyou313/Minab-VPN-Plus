@@ -13,6 +13,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../desktop/desktop_bridge.dart';
 import '../l10n/app_localizations.dart';
+import 'design_system.dart';
 import 'signin_dialog.dart';
 import 'widgets.dart';
 
@@ -497,10 +498,18 @@ class _Problem extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.public_off_rounded,
-                size: 40,
-                color: theme.colorScheme.error,
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.error.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.public_off_rounded,
+                  size: 28,
+                  color: theme.colorScheme.error,
+                ),
               ),
               const SizedBox(height: 12),
               Text(l.browserSignInBroken, style: theme.textTheme.titleMedium),
@@ -513,9 +522,10 @@ class _Problem extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              FilledButton(
+              MinabPrimaryButton(
+                label: l.browserSignInFallback,
                 onPressed: onUseForm,
-                child: Text(l.browserSignInFallback),
+                expanded: true,
               ),
             ],
           ),

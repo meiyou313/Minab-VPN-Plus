@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../app_info.dart';
 import '../app_settings.dart';
 import '../core/android_core.dart';
 import '../core/core_controller.dart';
 import '../l10n/app_localizations.dart';
 import 'about_page.dart';
+import 'design_system.dart';
 import 'format.dart';
 import 'announcement_panel.dart';
 import 'accounts_page.dart';
@@ -61,8 +63,8 @@ class _MobileShellState extends State<MobileShell> {
   /// Opens [page] under a top bar named [title]; it follows the core.
   void _push(String title, Widget Function() page) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => ListenableBuilder(
+      MinabPageTransitions.fadeSlide<void>(
+        ListenableBuilder(
           listenable: widget.core,
           builder: (context, _) => Scaffold(
             appBar: AppBar(title: Text(title)),
@@ -244,13 +246,33 @@ class _SettingsListState extends State<_SettingsList> {
       return kept.isEmpty ? null : SettingsGroup(title: title, tiles: kept);
     }
 
-    Widget tile(IconData icon, String title, VoidCallback onTap) => ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      // Mirrors itself in right-to-left languages.
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: onTap,
-    );
+    // A row: its icon in a tinted square, its name with the current value
+    // under it, and a chevron. Mirrors itself in right-to-left languages.
+    Widget tile(
+      IconData icon,
+      String title,
+      VoidCallback onTap, {
+      String? subtitle,
+    }) {
+      final scheme = Theme.of(context).colorScheme;
+      return ListTile(
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(MinabSpacing.md),
+          ),
+          child: Icon(icon, size: 20, color: scheme.onPrimaryContainer),
+        ),
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle),
+        // Mirrors itself in right-to-left languages.
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: onTap,
+      );
+    }
+
     void open(SettingsSection section, String name) => push(
       name,
       () => SettingsPage(core: core, settings: settings, section: section),
@@ -258,10 +280,16 @@ class _SettingsListState extends State<_SettingsList> {
     (String, Widget) section(
       SettingsSection section,
       IconData icon,
+      String name, {
+      String? subtitle,
+    }) =>
+        (name, tile(icon, name, () => open(section, name), subtitle: subtitle));
+    (String, Widget) row(
+      IconData icon,
       String name,
-    ) => (name, tile(icon, name, () => open(section, name)));
-    (String, Widget) row(IconData icon, String name, VoidCallback onTap) =>
-        (name, tile(icon, name, onTap));
+      VoidCallback onTap, {
+      String? subtitle,
+    }) => (name, tile(icon, name, onTap, subtitle: subtitle));
     // The sections this list opens: TUN is not among them, and the app's
     // port and web dashboard are a computer's.
     final offered = {
@@ -286,70 +314,109 @@ class _SettingsListState extends State<_SettingsList> {
                   settingOnThisPlatform(l, entry.$2))
                 entry,
           ];
+    // The current theme and language, for the rows that show them; the
+    // core's version, for the diagnostics row.
+    final themeName = switch (settings.themeMode) {
+      ThemeMode.light => l.themeLight,
+      ThemeMode.dark => l.themeDark,
+      ThemeMode.system => l.themeSystem,
+    };
+    final languageName = settings.language.isEmpty
+        ? l.languageSystem
+        : languageNames[settings.language] ?? settings.language;
+    final coreVersion = core.status?.version ?? '—';
     final groups = [
       ?group(l.sectionGeneral, [
-        // Language and theme first, what someone looks for before anything
-        // else, with which country and account; then how the traffic goes,
-        // what helps when Mozilla is blocked, and the app itself.
-        section(
-          SettingsSection.general,
-          Icons.tune_rounded,
-          l.sectionGeneral,
-        ),
+        // What someone looks for before anything else: the app itself,
+        // with which country and account, and its version.
+        section(SettingsSection.general, Icons.tune_rounded, l.sectionGeneral),
         row(Icons.public_rounded, l.navServers, onOpenServers),
         row(Icons.people_outline_rounded, l.navAccounts, onOpenAccounts),
+        row(
+          Icons.tag_rounded,
+          l.appVersionLabel,
+          () => push(l.navAbout, () => AboutPage(core: core)),
+          subtitle: appVersion,
+        ),
+      ]),
+      // Theme and language next, then how the traffic goes, what helps
+      // when Mozilla is blocked, and the app.
+      ?group(l.theme, [
+        section(
+          SettingsSection.appearance,
+          Icons.palette_outlined,
+          l.theme,
+          subtitle: themeName,
+        ),
+      ]),
+      ?group(l.language, [
+        section(
+          SettingsSection.language,
+          Icons.translate_rounded,
+          l.language,
+          subtitle: languageName,
+        ),
       ]),
       ?group(l.groupNetwork, [
-          section(
-            SettingsSection.connection,
-            Icons.vpn_lock_outlined,
-            l.sectionConnection,
-          ),
-          section(
-            SettingsSection.routing,
-            Icons.alt_route_rounded,
-            l.sectionRouting,
-          ),
-          section(SettingsSection.dns, Icons.dns_rounded, l.sectionDns),
-        ]),
+        section(
+          SettingsSection.connection,
+          Icons.vpn_lock_outlined,
+          l.sectionConnection,
+        ),
+        section(
+          SettingsSection.routing,
+          Icons.alt_route_rounded,
+          l.sectionRouting,
+        ),
+        section(SettingsSection.dns, Icons.dns_rounded, l.sectionDns),
+      ]),
       ?group(l.sectionBypass, [
-          section(SettingsSection.relay, Icons.cloud_outlined, l.apiRelay),
-          section(
-            SettingsSection.fragment,
-            Icons.content_cut_rounded,
-            l.tlsFragment,
-          ),
-          section(
-            SettingsSection.upstreamProxy,
-            Icons.lan_outlined,
-            l.upstreamProxy,
-          ),
-        ]),
+        section(SettingsSection.relay, Icons.cloud_outlined, l.apiRelay),
+        section(
+          SettingsSection.fragment,
+          Icons.content_cut_rounded,
+          l.tlsFragment,
+        ),
+        section(
+          SettingsSection.upstreamProxy,
+          Icons.lan_outlined,
+          l.upstreamProxy,
+        ),
+      ]),
       ?group(l.groupApp, [
+        section(SettingsSection.usage, Icons.data_usage_rounded, l.dataUsage),
+        // The app's port and the web dashboard: computers only (a narrow
+        // window shows this layout too).
+        if (!Platform.isAndroid)
           section(
-            SettingsSection.usage,
-            Icons.data_usage_rounded,
-            l.dataUsage,
+            SettingsSection.advanced,
+            Icons.build_outlined,
+            l.sectionAdvanced,
           ),
-          row(
-            Icons.receipt_long_outlined,
-            l.navLogs,
-            () => push(l.navLogs, () => LogsPage(core: core)),
-          ),
-          row(
-            Icons.info_outline_rounded,
-            l.navAbout,
-            () => push(l.navAbout, () => AboutPage(core: core)),
-          ),
-          // The app's port and the web dashboard: computers only (a narrow
-          // window shows this layout too); last of all.
-          if (!Platform.isAndroid)
-            section(
-              SettingsSection.advanced,
-              Icons.build_outlined,
-              l.sectionAdvanced,
-            ),
-        ]),
+        // Logs and diagnostics last of all in this group: the log with
+        // its copy and clear, the core's version, and About. They share
+        // the App group instead of a group of their own, because a group
+        // titled About would put an 'About' above the Logs row, ahead of
+        // the About row itself; the Logs row stays the only 'Logs' in
+        // the list (see the phone tests).
+        row(
+          Icons.receipt_long_outlined,
+          l.navLogs,
+          () => push(l.navLogs, () => LogsPage(core: core)),
+        ),
+        row(
+          Icons.bug_report_outlined,
+          l.coreVersionLabel,
+          () => push(l.navAbout, () => AboutPage(core: core)),
+          subtitle: coreVersion,
+        ),
+        row(
+          Icons.info_outline_rounded,
+          l.navAbout,
+          () => push(l.navAbout, () => AboutPage(core: core)),
+          subtitle: appVersion,
+        ),
+      ]),
     ];
     return ListView(
       padding: pagePadding(context),
@@ -361,38 +428,29 @@ class _SettingsListState extends State<_SettingsList> {
             controller: _search,
             onChanged: (v) => setState(() => _query = foldForSearch(v)),
             textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              isDense: true,
+            decoration: searchFieldDecoration(
+              context,
               hintText: l.search,
-              prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _search.text.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).deleteButtonTooltip,
+                      tooltip: MaterialLocalizations.of(context)
+                          .deleteButtonTooltip,
                       icon: const Icon(Icons.close_rounded),
                       onPressed: () => setState(() {
                         _search.clear();
                         _query = '';
                       }),
                     ),
-              border: const OutlineInputBorder(),
             ),
           ),
         ),
         if (groups.isEmpty && hits.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 32),
-            child: Text(
-              l.settingsNoMatch,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+          MinabEmptyState(
+            icon: Icons.search_off_rounded,
+            title: l.settingsNoMatch,
           ),
-        ...groups,
+        for (var i = 0; i < groups.length; i++) groups[i].staggerIn(i),
         if (hits.isNotEmpty)
           SettingsGroup(
             title: l.settingsTitle,

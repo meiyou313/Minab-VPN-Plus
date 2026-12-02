@@ -17,6 +17,7 @@ import '../platform.dart';
 import 'browser_signin.dart';
 import 'bypass_apps_page.dart';
 import 'connection_mode.dart';
+import 'design_system.dart';
 import 'format.dart';
 import 'port_dialog.dart';
 import 'widgets.dart';
@@ -91,6 +92,9 @@ class _ConnectionSettingsButton extends StatelessWidget {
   final String? label;
 
   @override
+  // A plain text button, not a filled or outlined one: the failure's
+  // own action is a quiet link under the problem box, and the home page
+  // finds it as a TextButton (the upstream-proxy failure's button).
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 6),
     child: Center(
@@ -114,10 +118,11 @@ class _RecommendedLocationButton extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 6),
     child: Center(
-      child: TextButton.icon(
-        onPressed: () => runShowingErrors(context, () => core.setLocation('')),
-        icon: const Icon(Icons.public_rounded, size: 18),
-        label: Text(AppLocalizations.of(context).useRecommendedLocation),
+      child: MinabGhostButton(
+        label: AppLocalizations.of(context).useRecommendedLocation,
+        icon: Icons.public_rounded,
+        onPressed: () =>
+            runShowingErrors(context, () => core.setLocation('')),
       ),
     ),
   );
@@ -211,17 +216,25 @@ class _ProblemBox extends StatelessWidget {
         child: Tooltip(
           message: tooltip,
           child: Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 14, 9),
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 14, 10),
             decoration: BoxDecoration(
               color: color.withValues(alpha: dark ? 0.18 : 0.11),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(MinabRadii.button),
               border: Border.all(color: color.withValues(alpha: 0.4)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 18, color: color),
-                const SizedBox(width: 8),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: color.withValues(alpha: 0.18),
+                  ),
+                  child: Icon(icon, size: 16, color: color),
+                ),
+                const SizedBox(width: 10),
                 Flexible(
                   child: Text(
                     text,
@@ -309,11 +322,7 @@ class _DesktopHome extends StatelessWidget {
         : _HomePalette.day;
     final page = DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [p.top, p.bottom],
-        ),
+        gradient: MinabGradients.hero(base.brightness),
       ),
       child: Stack(
         children: [
@@ -397,6 +406,13 @@ class _DesktopHome extends StatelessWidget {
     final gaveUp = !on && status.connectFailure.isNotEmpty;
     final connected = on && _running && !confirming;
     final accent = _accent(p);
+    // The status line crossfades between states instead of snapping.
+    final stateLabel = confirming
+        ? l.stateConnecting
+        : connected
+        ? l.stateConnected
+        : look.label;
+    final hint = !on ? l.tapToConnect : look.hint;
     final ip = !showIp
         ? ''
         : status.exit?.ipv4.isNotEmpty == true
@@ -437,16 +453,20 @@ class _DesktopHome extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Text(
-          confirming
-              ? l.stateConnecting
-              : connected
-              ? l.stateConnected
-              : look.label,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: on ? accent : p.text,
+        AnimatedSwitcher(
+          duration: MediaQuery.of(context).disableAnimations
+              ? Duration.zero
+              : MinabMotion.medium,
+          transitionBuilder: (child, animation) =>
+              FadeTransition(opacity: animation, child: child),
+          child: Text(
+            stateLabel,
+            key: ValueKey(stateLabel),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: on ? accent : p.text,
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -457,14 +477,6 @@ class _DesktopHome extends StatelessWidget {
             runSpacing: 8,
             children: [
               _HomeDelay(core: core, palette: p),
-              if (ip.isNotEmpty)
-                _HomePill(
-                  palette: p,
-                  child: Text(
-                    '${l.publicIp} ${ltr(ip)}',
-                    style: theme.textTheme.labelLarge?.copyWith(color: p.muted),
-                  ),
-                ),
               if (status.upstreamProxy.isNotEmpty)
                 _UpstreamProxyPill(
                   address: status.upstreamProxy,
@@ -492,10 +504,18 @@ class _DesktopHome extends StatelessWidget {
             message: !status.connectPending && status.state.phase == Phase.error
                 ? status.state.message
                 : '',
-            child: Text(
-              !on ? l.tapToConnect : look.hint,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
+            child: AnimatedSwitcher(
+              duration: MediaQuery.of(context).disableAnimations
+                  ? Duration.zero
+                  : MinabMotion.medium,
+              transitionBuilder: (child, animation) =>
+                  FadeTransition(opacity: animation, child: child),
+              child: Text(
+                hint,
+                key: ValueKey(hint),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
+              ),
             ),
           ),
         if (failure?.code == Failure.unreachable && onOpenConnection != null)
@@ -528,7 +548,9 @@ class _DesktopHome extends StatelessWidget {
         if (status.state.proxyPortBlocked) ...[
           const SizedBox(height: 12),
           Center(
-            child: FilledButton.tonalIcon(
+            child: MinabPrimaryButton(
+              label: l.changePort,
+              icon: Icons.settings_ethernet_rounded,
               onPressed: () async {
                 final port = await showPortDialog(
                   context,
@@ -541,8 +563,6 @@ class _DesktopHome extends StatelessWidget {
                   );
                 }
               },
-              icon: const Icon(Icons.settings_ethernet_rounded),
-              label: Text(l.changePort),
             ),
           ),
         ],
@@ -608,16 +628,24 @@ class _DesktopHome extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        _UpdateNotice(core: core, settings: settings, palette: p),
-        _UdpNotice(status: status, settings: settings, palette: p),
-        _Notices(notices: homeNotices(status.notices)),
+        _UpdateNotice(
+          core: core,
+          settings: settings,
+          palette: p,
+        ).staggerIn(0),
+        _UdpNotice(
+          status: status,
+          settings: settings,
+          palette: p,
+        ).staggerIn(1),
+        _Notices(notices: homeNotices(status.notices)).staggerIn(2),
         _LowQuotaNotice(
           core: core,
           status: status,
           settings: settings,
           connected: connected,
           palette: p,
-        ),
+        ).staggerIn(3),
         // Side by side when there is room.
         LayoutBuilder(
           builder: (context, box) => box.maxWidth >= 560
@@ -625,17 +653,23 @@ class _DesktopHome extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: cards[0]),
+                      Expanded(child: cards[0].staggerIn(4)),
                       const SizedBox(width: 12),
-                      Expanded(child: cards[1]),
+                      Expanded(child: cards[1].staggerIn(5)),
                     ],
                   ),
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [cards[0], const SizedBox(height: 12), cards[1]],
+                  children: [
+                    cards[0].staggerIn(4),
+                    const SizedBox(height: 12),
+                    cards[1].staggerIn(5),
+                  ],
                 ),
         ),
+        const SizedBox(height: 12),
+        _BentoTiles(status: status, palette: p, ip: ip).staggerIn(6),
       ],
     );
   }
@@ -650,9 +684,18 @@ class _HomePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
     decoration: ShapeDecoration(
       color: palette.card,
+      shadows: palette.dark
+          ? null
+          : [
+              BoxShadow(
+                color: const Color(0xFF2A3375).withValues(alpha: 0.06),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
       shape: StadiumBorder(side: BorderSide(color: palette.cardBorder)),
     ),
     child: child,
@@ -813,10 +856,17 @@ class _ModeSwitch extends StatelessWidget {
                           heightFactor: 1,
                           child: DecoratedBox(
                             decoration: ShapeDecoration(
-                              color: accent.withValues(alpha: 0.2),
+                              color: accent.withValues(alpha: 0.25),
+                              shadows: [
+                                BoxShadow(
+                                  color: accent.withValues(alpha: 0.25),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                               shape: StadiumBorder(
                                 side: BorderSide(
-                                  color: accent.withValues(alpha: 0.35),
+                                  color: accent.withValues(alpha: 0.5),
                                 ),
                               ),
                             ),
@@ -882,7 +932,8 @@ class _ModeSwitch extends StatelessWidget {
 
 /// Where the traffic goes: the flag and the country, under how the
 /// location is chosen (a sparkle for the app's choice); a tap opens the
-/// server list.
+/// server list. As [hero], it is the hero's large location: a bigger flag
+/// and name, on the same card.
 class _PlaceCard extends StatelessWidget {
   const _PlaceCard({
     required this.palette,
@@ -890,6 +941,7 @@ class _PlaceCard extends StatelessWidget {
     required this.accent,
     this.onTap,
     this.compact = false,
+    this.hero = false,
   });
 
   final _HomePalette palette;
@@ -897,21 +949,25 @@ class _PlaceCard extends StatelessWidget {
   final Color accent;
   final VoidCallback? onTap;
   final bool compact;
+  final bool hero;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final p = palette;
     return _HomeCard(
-      palette: p,
       onTap: onTap,
       compact: compact,
-      // As tall as the data card's ring, so the two cards match.
+      gradientBorder: hero,
+      // As tall as the data card's ring, so the two cards match; taller
+      // in the hero, where the flag and name are larger.
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: _homeCardContent(compact)),
+        constraints: BoxConstraints(
+          minHeight: hero ? 76 : _homeCardContent(compact),
+        ),
         child: Row(
           children: [
-            CountryFlag(code: place.flag, width: compact ? 34 : 44),
+            CountryFlag(code: place.flag, width: hero ? 52 : compact ? 34 : 44),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -944,7 +1000,9 @@ class _PlaceCard extends StatelessWidget {
                   Text(
                     place.name,
                     style:
-                        (compact
+                        (hero
+                                ? theme.textTheme.titleLarge
+                                : compact
                                 ? theme.textTheme.titleSmall
                                 : theme.textTheme.titleMedium)
                             ?.copyWith(
@@ -1044,6 +1102,510 @@ class _HomePalette {
 /// contour lines in the state's color, the state under it, then where the
 /// traffic goes and the data used. Light or dark with the app's theme; the
 /// email is on the accounts page.
+
+/// Design tokens come from `design_system.dart` (MinabRadii /
+/// MinabSpacing / MinabMotion / MinabCard / staggerIn); the private
+/// helpers below only add what the home needs on top of them.
+
+/// The hero's full-bleed gradient: the palette's night/day wash, warmed at
+/// the top by the connection state's colour.
+LinearGradient _heroGradient(_HomePalette p, Color accent) =>
+    LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Color.lerp(p.top, accent, 0.22)!,
+        p.top,
+        p.bottom,
+      ],
+      stops: const [0.0, 0.42, 1.0],
+    );
+
+/// The state's colour for the hero wash (the homes' own accent logic,
+/// which also drives the orb, stays the authority for the orb itself).
+Color _heroAccent(_HomePalette p, CoreStatus status, CoreController core) {
+  final running = status.state.phase == Phase.running;
+  final connecting =
+      status.connectPending ||
+      status.state.phase == Phase.starting ||
+      (status.proxyOn &&
+          running &&
+          !status.confirmedBy(core.lastTest));
+  if (!status.proxyOn) return p.idle;
+  if (connecting) return p.busy;
+  return switch (status.state.phase) {
+    Phase.running => p.connected,
+    Phase.error => p.error,
+    _ => p.busy,
+  };
+}
+
+/// Press feedback for the connect control: scales to 0.96 while held, with
+/// a short spring back. Finite and still when animations are off.
+/// (The design system's own press-scale is private to its buttons, so the
+/// orb keeps this local twin with the same 0.96 target.)
+class _PressScale extends StatefulWidget {
+  const _PressScale({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  var _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.of(context).disableAnimations;
+    return Listener(
+      onPointerDown: (_) {
+        if (!_down) setState(() => _down = true);
+      },
+      onPointerUp: (_) {
+        if (_down) setState(() => _down = false);
+      },
+      onPointerCancel: (_) {
+        if (_down) setState(() => _down = false);
+      },
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 1.0, end: _down && !still ? 0.96 : 1.0),
+        duration: still ? Duration.zero : MinabMotion.fast,
+        curve: Curves.easeOutBack,
+        builder: (context, scale, child) =>
+            Transform.scale(scale: scale, child: child),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// A number that rolls to its new value instead of jumping, for figures
+/// that update often (the live speed). Still when animations are off.
+class _RollingValue extends StatefulWidget {
+  const _RollingValue({
+    required this.value,
+    required this.format,
+    required this.style,
+  });
+
+  final int value;
+  final String Function(int) format;
+  final TextStyle? style;
+
+  @override
+  State<_RollingValue> createState() => _RollingValueState();
+}
+
+class _RollingValueState extends State<_RollingValue> {
+  var _shown = 0;
+  var _from = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = widget.value;
+    _from = widget.value;
+  }
+
+  @override
+  void didUpdateWidget(_RollingValue old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value) _from = _shown;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.of(context).disableAnimations;
+    return TweenAnimationBuilder<int>(
+      tween: IntTween(begin: _from, end: widget.value),
+      duration: still ? Duration.zero : MinabMotion.slow,
+      curve: Curves.easeOutCubic,
+      builder: (context, value, _) {
+        _shown = value;
+        return Text(
+          widget.format(value),
+          style: widget.style?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        );
+      },
+    );
+  }
+}
+
+/// A static skeleton row (muted bars, no shimmer ticker) for a tile whose
+/// core data has not arrived yet. Deliberately NOT MinabSkeletonRow: its
+/// skeleton pulses on a repeating controller, which would keep frames
+/// scheduled on an idle home — and the core's status carries no traffic
+/// until it reports it, so the tile would pulse forever in tests and hang
+/// pumpAndSettle. Static bars read the same while loading and cost nothing.
+class _SkeletonRow extends StatelessWidget {
+  const _SkeletonRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final bar = scheme.surfaceContainerHighest;
+    return Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(color: bar, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                height: 12,
+                width: 90,
+                decoration: BoxDecoration(
+                  color: bar,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                height: 10,
+                width: 60,
+                decoration: BoxDecoration(
+                  color: bar,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One bento tile: an icon in a tinted circle, a small label, and a value.
+/// Directional padding and start alignment throughout, so Persian lays out
+/// from the right.
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.palette,
+    required this.icon,
+    required this.accent,
+    this.label,
+    required this.value,
+  });
+
+  final _HomePalette palette;
+  final IconData icon;
+  final Color accent;
+
+  /// Small caption above the value; null shows the icon on its own.
+  final String? label;
+  final Widget value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MinabCard(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: accent.withValues(alpha: 0.16),
+                ),
+                child: Icon(icon, size: 16, color: accent),
+              ),
+              if (label != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: palette.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          value,
+        ],
+      ),
+    );
+  }
+}
+
+/// The bento stat tiles shared by both homes: live speed (rolling) and
+/// session length side by side, then the public IP on its own row when it
+/// is shown. The delay keeps its pill under the state (tap to retest), and
+/// the data used keeps its own card ([_HomeData]).
+class _BentoTiles extends StatelessWidget {
+  const _BentoTiles({
+    required this.status,
+    required this.palette,
+    required this.ip,
+  });
+
+  final CoreStatus status;
+  final _HomePalette palette;
+  final String ip;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final p = palette;
+    final traffic = status.traffic;
+    final started = status.proxy?.startedAt;
+    final uptime = started == null
+        ? null
+        : DateTime.now().difference(started);
+    final valueStyle = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w800,
+      color: p.text,
+    );
+    final rateStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      color: p.text,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _StatTile(
+                palette: p,
+                icon: Icons.speed_rounded,
+                accent: p.connected,
+                label: l.liveTraffic,
+                value: traffic == null
+                    ? const _SkeletonRow()
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.download_rounded,
+                                size: 16,
+                                color: downloadColor,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: _RollingValue(
+                                  value: traffic.downRate,
+                                  format: formatRate,
+                                  style: rateStyle,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.upload_rounded,
+                                size: 16,
+                                color: uploadColor,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: _RollingValue(
+                                  value: traffic.upRate,
+                                  format: formatRate,
+                                  style: rateStyle,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+            const SizedBox(width: MinabSpacing.md),
+            Expanded(
+              child: _StatTile(
+                palette: p,
+                icon: Icons.schedule_rounded,
+                accent: p.idle,
+                value: Text(
+                  uptime == null ? '—' : formatDuration(l, uptime),
+                  style: valueStyle?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (ip.isNotEmpty) ...[
+          const SizedBox(height: MinabSpacing.md),
+          _StatTile(
+            palette: p,
+            icon: Icons.public_rounded,
+            accent: p.second,
+            label: l.publicIp,
+            value: Text(
+              ltr(ip),
+              style: valueStyle?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The unified notice shell: a tinted surface, the icon in a tinted
+/// circle, a title over a body, and whatever dismiss or action the notice
+/// already had. Behaviour is unchanged; only the look is shared.
+class _NoticeShell extends StatelessWidget {
+  const _NoticeShell({
+    required this.color,
+    required this.icon,
+    this.title,
+    required this.body,
+    this.trailing,
+    this.below,
+  });
+
+  final Color color;
+  final IconData icon;
+
+  /// Bold line above the body; null shows the body on its own.
+  final String? title;
+  final String body;
+  final Widget? trailing;
+
+  /// A row under the body (an action button, end-aligned by its caller).
+  final Widget? below;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: dark ? 0.16 : 0.12),
+        borderRadius: BorderRadius.circular(MinabRadii.button),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: color.withValues(alpha: 0.18),
+                ),
+                child: Icon(icon, size: 18, color: color),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (title != null)
+                        Text(
+                          title!,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      if (title != null && body.isNotEmpty)
+                        const SizedBox(height: 2),
+                      if (body.isNotEmpty)
+                        Text(
+                          body,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          if (below case final b?) ...[
+            const SizedBox(height: 4),
+            b,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The connected state's border beam: one static arc around the switch in
+/// the state's colour. Static on purpose — it draws once and never
+/// schedules a frame, so a connected app animates nothing (the travelling
+/// arc while connecting stays [_ConnectingRing]'s job, untouched).
+class _StateBeam extends CustomPainter {
+  _StateBeam({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(1.5);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..shader = SweepGradient(
+        startAngle: 0,
+        endAngle: math.pi * 1.5,
+        colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.9)],
+        transform: const GradientRotation(-math.pi / 2),
+      ).createShader(rect);
+    canvas.drawArc(rect, -math.pi / 2, math.pi * 1.5, false, paint);
+    final head = -math.pi / 2 + math.pi * 1.5;
+    canvas.drawCircle(
+      size.center(Offset.zero) +
+          Offset(math.cos(head), math.sin(head)) * (size.width / 2 - 1.5),
+      2.4,
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_StateBeam old) => old.color != color;
+}
+
 class _PhoneHome extends StatelessWidget {
   const _PhoneHome({
     required this.core,
@@ -1120,11 +1682,9 @@ class _PhoneHome extends StatelessWidget {
           .copyWith(statusBarColor: Colors.transparent),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [p.top, p.bottom],
-          ),
+          // The Midnight night/day wash, warmed at the top by the state's
+          // colour; the phone hero keeps the Midnight palette values.
+          gradient: _heroGradient(p, _heroAccent(p, status, core)),
         ),
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
@@ -1213,6 +1773,7 @@ class _PhoneHome extends StatelessWidget {
     final press = on
         ? (tv ? l.tapToDisconnectTv : l.tapToDisconnectPhone)
         : (tv ? l.tapToConnectTv : l.tapToConnectPhone);
+    final hint = look.hint.isNotEmpty ? look.hint : press;
     final place = homeLocation(l, status, connected: connected);
     final mismatch = exitMismatchText(l, status);
     final top = MediaQuery.paddingOf(context).top;
@@ -1233,6 +1794,12 @@ class _PhoneHome extends StatelessWidget {
           bottom: -80,
           left: -60,
           child: _Glow(color: p.third, size: 300, alpha: p.dark ? 0.10 : 0.12),
+        ),
+        // Aurora wash in the state's colour, low at the right.
+        Positioned(
+          bottom: 120,
+          right: -120,
+          child: _Glow(color: accent, size: 280, alpha: p.dark ? 0.08 : 0.10),
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(side, top + 14, side, 20),
@@ -1273,15 +1840,34 @@ class _PhoneHome extends StatelessWidget {
                 ),
               ),
               SizedBox(height: short ? 8 : 14),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: on ? accent : p.text,
+              // The status line crossfades between states instead of
+              // snapping; it is the only place the state is named.
+              AnimatedSwitcher(
+                duration: MediaQuery.of(context).disableAnimations
+                    ? Duration.zero
+                    : MinabMotion.medium,
+                transitionBuilder: (child, animation) =>
+                    FadeTransition(opacity: animation, child: child),
+                child: Text(
+                  label,
+                  key: ValueKey(label),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: on ? accent : p.text,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
+              // The location, large, in the hero: a tap opens the servers.
+              _PlaceCard(
+                palette: p,
+                place: place,
+                accent: accent,
+                hero: true,
+                onTap: onOpenServers,
+              ).staggerIn(0),
+              const SizedBox(height: 12),
               if (connected)
                 Wrap(
                   alignment: WrapAlignment.center,
@@ -1289,16 +1875,6 @@ class _PhoneHome extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     _HomeDelay(core: core, palette: p),
-                    if (ip.isNotEmpty)
-                      _HomePill(
-                        palette: p,
-                        child: Text(
-                          '${l.publicIp} ${ltr(ip)}',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: p.muted,
-                          ),
-                        ),
-                      ),
                     if (status.upstreamProxy.isNotEmpty)
                       _UpstreamProxyPill(
                         address: status.upstreamProxy,
@@ -1330,10 +1906,20 @@ class _PhoneHome extends StatelessWidget {
                           status.state.phase == Phase.error
                       ? status.state.message
                       : '',
-                  child: Text(
-                    look.hint.isNotEmpty ? look.hint : press,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.of(context).disableAnimations
+                        ? Duration.zero
+                        : MinabMotion.medium,
+                    transitionBuilder: (child, animation) =>
+                        FadeTransition(opacity: animation, child: child),
+                    child: Text(
+                      hint,
+                      key: ValueKey(hint),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: p.muted,
+                      ),
+                    ),
                   ),
                 ),
               // Where to find the proxy, on a line of its own under the delay.
@@ -1391,7 +1977,9 @@ class _PhoneHome extends StatelessWidget {
               if (status.state.proxyPortBlocked) ...[
                 const SizedBox(height: 12),
                 Center(
-                  child: FilledButton.tonalIcon(
+                  child: MinabPrimaryButton(
+                    label: l.changePort,
+                    icon: Icons.settings_ethernet_rounded,
                     onPressed: () async {
                       final port = await showPortDialog(
                         context,
@@ -1404,8 +1992,6 @@ class _PhoneHome extends StatelessWidget {
                         );
                       }
                     },
-                    icon: const Icon(Icons.settings_ethernet_rounded),
-                    label: Text(l.changePort),
                   ),
                 ),
               ],
@@ -1678,51 +2264,56 @@ class _PhoneHome extends StatelessWidget {
                 ),
               ],
               SizedBox(height: short ? 12 : 20),
-              _UpdateNotice(core: core, settings: settings, palette: p),
-              _UdpNotice(status: status, settings: settings, palette: p),
-              _Notices(notices: homeNotices(status.notices)),
+              _UpdateNotice(
+                core: core,
+                settings: settings,
+                palette: p,
+              ).staggerIn(1),
+              _UdpNotice(
+                status: status,
+                settings: settings,
+                palette: p,
+              ).staggerIn(2),
+              _Notices(notices: homeNotices(status.notices)).staggerIn(3),
               _LowQuotaNotice(
                 core: core,
                 status: status,
                 settings: settings,
                 connected: connected,
                 palette: p,
-              ),
+              ).staggerIn(4),
               if (sideBySide)
                 IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: _PlaceCard(
-                          palette: p,
-                          place: place,
-                          accent: accent,
-                          onTap: onOpenServers,
-                          compact: true,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
                         child: _HomeData(
                           status: status,
                           palette: p,
                           onTap: onOpenAccounts,
                           compact: true,
-                        ),
+                        ).staggerIn(5),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _BentoTiles(
+                          status: status,
+                          palette: p,
+                          ip: ip,
+                        ).staggerIn(6),
                       ),
                     ],
                   ),
                 )
               else ...[
-                _PlaceCard(
+                _HomeData(
+                  status: status,
                   palette: p,
-                  place: place,
-                  accent: accent,
-                  onTap: onOpenServers,
-                ),
+                  onTap: onOpenAccounts,
+                ).staggerIn(5),
                 const SizedBox(height: 12),
-                _HomeData(status: status, palette: p, onTap: onOpenAccounts),
+                _BentoTiles(status: status, palette: p, ip: ip).staggerIn(6),
               ],
             ],
           ),
@@ -1759,55 +2350,36 @@ class _Glow extends StatelessWidget {
   );
 }
 
-/// A frosted card on the home background.
+/// A frosted card on the home background, in the design system's card
+/// language ([MinabCard]: radius 20, outline border, ink splash).
 /// The height of the home cards' content: the data card's ring; smaller
 /// on the computer, whose controls above the cards are small.
 double _homeCardContent(bool compact) => compact ? 46 : 62;
 
 class _HomeCard extends StatelessWidget {
   const _HomeCard({
-    required this.palette,
     required this.child,
     this.onTap,
     this.compact = false,
+    this.gradientBorder = false,
   });
 
-  final _HomePalette palette;
   final Widget child;
   final VoidCallback? onTap;
   final bool compact;
 
+  /// A violet -> teal border (the hero location's), instead of the plain
+  /// outline.
+  final bool gradientBorder;
+
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: palette.dark
-          ? null
-          : [
-              BoxShadow(
-                color: const Color(0xFF2A3375).withValues(alpha: 0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-    ),
-    child: Material(
-      color: palette.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: palette.cardBorder),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: compact
-              ? const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10)
-              : const EdgeInsetsDirectional.fromSTEB(16, 14, 10, 14),
-          child: child,
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => MinabCard(
+    padding: compact
+        ? const EdgeInsetsDirectional.fromSTEB(16, 12, 10, 12)
+        : const EdgeInsetsDirectional.fromSTEB(18, 16, 12, 16),
+    onTap: onTap,
+    gradientBorder: gradientBorder,
+    child: child,
   );
 }
 
@@ -1842,7 +2414,7 @@ class _HomeDelay extends StatelessWidget {
               ? null
               : () => runShowingErrors(context, core.runTest),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1859,6 +2431,7 @@ class _HomeDelay extends StatelessWidget {
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: color,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -1956,11 +2529,21 @@ class _PowerOrb extends StatelessWidget {
                 ),
               ),
             ),
+            // Settled and on: one static arc in the state's colour around
+            // the ring. It draws once and never schedules a frame; the
+            // travelling arc while connecting is still _ConnectingRing's
+            // job, below.
+            if (on && !busy && !connecting)
+              SizedBox.square(
+                dimension: ring,
+                child: CustomPaint(painter: _StateBeam(color: accent)),
+              ),
             // Connecting can take a while when Mozilla is slow to answer,
             // so the ring keeps moving to show the wait is expected and
             // something is still happening.
             if (busy || connecting) _ConnectingRing(size: ring, color: accent),
-            AnimatedContainer(
+            _PressScale(
+              child: AnimatedContainer(
               duration: const Duration(milliseconds: 400),
               width: disc,
               height: disc,
@@ -2003,6 +2586,7 @@ class _PowerOrb extends StatelessWidget {
                     color: on ? Colors.white : (p.dark ? p.muted : p.idle),
                   ),
                 ),
+              ),
               ),
             ),
           ],
@@ -2303,6 +2887,8 @@ class _HomeData extends StatelessWidget {
                             color: p.text,
                           ),
                 ),
+                const SizedBox(height: 10),
+                const QuotaBar(percent: 100, unlimited: true),
               ],
             ),
           ),
@@ -2350,6 +2936,9 @@ class _HomeData extends StatelessWidget {
                           ?.copyWith(
                             fontWeight: FontWeight.w800,
                             color: p.text,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
                           ),
                 ),
               ),
@@ -2370,6 +2959,9 @@ class _HomeData extends StatelessWidget {
                           ?.copyWith(
                             fontWeight: FontWeight.w800,
                             color: p.text,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
                           ),
                 ),
                 Text(
@@ -2380,6 +2972,11 @@ class _HomeData extends StatelessWidget {
                   ].join(' · '),
                   style: muted,
                 ),
+                const SizedBox(height: 10),
+                QuotaBar(
+                  percent: fraction * 100,
+                  threshold: status.thresholdPercent,
+                ),
               ],
             ),
           ),
@@ -2387,7 +2984,6 @@ class _HomeData extends StatelessWidget {
       );
     }
     return _HomeCard(
-      palette: p,
       onTap: onTap,
       compact: compact,
       child: Row(
@@ -2461,6 +3057,7 @@ class _LanChipState extends State<_LanChip> {
     if (ip == null) return const SizedBox.shrink();
     final address = '$ip:${widget.port}';
     return ActionChip(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
       avatar: const Icon(Icons.lan_outlined, size: 18),
       label: Text(l.lanAddress(ltr(address))),
       onPressed: () {
@@ -2496,7 +3093,6 @@ class _NoticesState extends State<_Notices> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final shown = [
       for (final n in widget.notices)
         if (!_dismissedNotices.contains(n.key) &&
@@ -2509,62 +3105,26 @@ class _NoticesState extends State<_Notices> {
         for (final n in shown)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Container(
-              padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 10),
-              decoration: BoxDecoration(
-                color: StatusColors.busy.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: StatusColors.busy.withValues(alpha: 0.4),
-                ),
+            child: _NoticeShell(
+              color: StatusColors.busy,
+              icon: Icons.info_outline_rounded,
+              title: n.kind == 'port'
+                  ? l.noticePort(n.detail)
+                  : l.noticeCommand,
+              body: n.last == null
+                  ? ''
+                  : [
+                      l.noticeTimes(n.count, formatAgo(l, n.last!)),
+                      if (n.hosts.isNotEmpty) n.hosts.join(', '),
+                    ].join(' · '),
+              trailing: IconButton(
+                tooltip: l.dismiss,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 16),
+                onPressed: () =>
+                    setState(() => _dismissedNotices.add(n.key)),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(
-                      Icons.info_outline_rounded,
-                      color: StatusColors.busy,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          n.kind == 'port'
-                              ? l.noticePort(n.detail)
-                              : l.noticeCommand,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        if (n.last != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            [
-                              l.noticeTimes(n.count, formatAgo(l, n.last!)),
-                              if (n.hosts.isNotEmpty) n.hosts.join(', '),
-                            ].join(' · '),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l.dismiss,
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, size: 16),
-                    onPressed: () =>
-                        setState(() => _dismissedNotices.add(n.key)),
-                  ),
-                ],
-              ),
-            ),
+            ).staggerIn(shown.indexOf(n)),
           ),
       ],
     );
@@ -2729,7 +3289,7 @@ class _UpdateBanner extends StatelessWidget {
       child: Material(
         color: color.withValues(alpha: p.dark ? 0.16 : 0.12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(MinabRadii.button),
           side: BorderSide(color: color.withValues(alpha: 0.4)),
         ),
         child: Padding(
@@ -2751,7 +3311,15 @@ class _UpdateBanner extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   child: Row(
                     children: [
-                      Icon(icon, color: color),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: color.withValues(alpha: 0.18),
+                        ),
+                        child: Icon(icon, size: 18, color: color),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Padding(
@@ -2939,43 +3507,23 @@ class _UdpNoticeState extends State<_UdpNotice> {
       final p = widget.palette;
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Material(
-          color: StatusColors.busy.withValues(alpha: p.dark ? 0.16 : 0.12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: StatusColors.busy.withValues(alpha: 0.4)),
-          ),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 6, 8),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  color: StatusColors.busy,
+        child: _NoticeShell(
+          color: StatusColors.busy,
+          icon: Icons.warning_amber_rounded,
+          body: l.udpNoticeBody(ltr(_label(program))),
+          trailing:
+              // The style starts from the theme, for its font.
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: p.muted,
+                  visualDensity: VisualDensity.compact,
+                  textStyle: theme.textTheme.labelLarge,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l.udpNoticeBody(ltr(_label(program))),
-                    style: theme.textTheme.bodyMedium?.copyWith(color: p.text),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // The style starts from the theme, for its font.
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    foregroundColor: p.muted,
-                    visualDensity: VisualDensity.compact,
-                    textStyle: theme.textTheme.labelLarge,
-                  ),
-                  onPressed: () => settings.update(udpNotice: false),
-                  icon: const Icon(Icons.visibility_off_outlined, size: 18),
-                  label: Text(l.dontShowAgain),
-                ),
-              ],
-            ),
-          ),
-        ),
+                onPressed: () => settings.update(udpNotice: false),
+                icon: const Icon(Icons.visibility_off_outlined, size: 18),
+                label: Text(l.dontShowAgain),
+              ),
+        ).staggerIn(1),
       );
     },
   );
@@ -3078,68 +3626,36 @@ class _LowQuotaNoticeState extends State<_LowQuotaNotice> {
   Widget build(BuildContext context) {
     if (!_visible()) return const SizedBox.shrink();
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final p = widget.palette;
     final usage = widget.status.activeAccount!.usage!;
     String rounded(int bytes) => formatBytes(bytes).replaceAll('.0 ', ' ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: StatusColors.busy.withValues(alpha: p.dark ? 0.16 : 0.12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: StatusColors.busy.withValues(alpha: 0.4)),
+      child: _NoticeShell(
+        color: StatusColors.busy,
+        icon: Icons.data_usage_rounded,
+        body: l.lowQuotaNotice(rounded(usage.limitBytes)),
+        trailing: IconButton(
+          tooltip: l.close,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(Icons.close_rounded, size: 18, color: p.muted),
+          onPressed: () {
+            widget.settings.update(
+              lowQuotaDismissedAt: DateTime.now(),
+            );
+            setState(() {});
+          },
         ),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(
-                      Icons.data_usage_rounded,
-                      color: StatusColors.busy,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      l.lowQuotaNotice(rounded(usage.limitBytes)),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: p.text,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l.close,
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.close_rounded, size: 18, color: p.muted),
-                    onPressed: () {
-                      widget.settings.update(
-                        lowQuotaDismissedAt: DateTime.now(),
-                      );
-                      setState(() {});
-                    },
-                  ),
-                ],
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton.icon(
-                  onPressed: () =>
-                      startAddAccount(context, widget.core, widget.settings),
-                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                  label: Text(l.addAccount),
-                ),
-              ),
-            ],
+        below: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton.icon(
+            onPressed: () =>
+                startAddAccount(context, widget.core, widget.settings),
+            icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+            label: Text(l.addAccount),
           ),
         ),
-      ),
+      ).staggerIn(3),
     );
   }
 }

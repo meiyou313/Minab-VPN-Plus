@@ -8,6 +8,7 @@ import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import 'backup.dart';
 import 'browser_signin.dart';
+import 'design_system.dart';
 import 'format.dart';
 import 'signin_dialog.dart';
 import 'widgets.dart';
@@ -48,10 +49,10 @@ class _AccountsPageState extends State<AccountsPage> {
         Row(
           children: [
             Expanded(child: PageTitle(l.navAccounts)),
-            FilledButton.icon(
+            MinabPrimaryButton(
+              label: l.addAccount,
+              icon: Icons.add_rounded,
               onPressed: () => startAddAccount(context, core, settings),
-              icon: const Icon(Icons.add_rounded),
-              label: Text(l.addAccount),
             ),
             const SizedBox(width: 4),
             BackupMenuButton(core: core),
@@ -62,7 +63,11 @@ class _AccountsPageState extends State<AccountsPage> {
           const Center(child: CircularProgressIndicator())
         else ...[
           if (list.isEmpty)
-            const NoAccountsPanel()
+            MinabEmptyState(
+              icon: Icons.group_add_outlined,
+              title: l.noAccounts,
+              subtitle: l.noAccountsHint,
+            )
           else
             for (var i = 0; i < list.length; i++) ...[
               if (i > 0) const SizedBox(height: 12),
@@ -73,7 +78,7 @@ class _AccountsPageState extends State<AccountsPage> {
                 threshold: threshold,
                 first: i == 0,
                 last: i == list.length - 1,
-              ),
+              ).staggerIn(i),
             ],
           const SizedBox(height: 12),
           _SignInMethodRow(settings: settings),
@@ -136,6 +141,9 @@ class _SignInMethodRow extends StatelessWidget {
     final picked = await showDialog<SignInMethod>(
       context: context,
       builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MinabRadii.sheet),
+        ),
         title: Text(l.signInMethod),
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         content: SizedBox(
@@ -156,9 +164,9 @@ class _SignInMethodRow extends StatelessWidget {
           ),
         ),
         actions: [
-          TextButton(
+          MinabGhostButton(
+            label: l.cancel,
             onPressed: () => Navigator.pop(context),
-            child: Text(l.cancel),
           ),
         ],
       ),
@@ -169,9 +177,8 @@ class _SignInMethodRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: settings,
-    builder: (context, _) => Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+    builder: (context, _) => MinabCard(
+      padding: EdgeInsets.zero,
       child: ListTile(
         leading: const Icon(Icons.login_rounded),
         title: Text(AppLocalizations.of(context).signInMethod),
@@ -214,9 +221,8 @@ class _AccountSwitching extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    clipBehavior: Clip.antiAlias,
+  Widget build(BuildContext context) => MinabCard(
+    padding: EdgeInsets.zero,
     child: ListTile(
       leading: const Icon(Icons.swap_horiz_rounded),
       title: Text(AppLocalizations.of(context).sectionAccounts),
@@ -271,6 +277,9 @@ class _SwitchThresholdDialogState extends State<_SwitchThresholdDialog> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MinabRadii.sheet),
+      ),
       title: Text(l.switchThreshold),
       content: TextField(
         controller: _field,
@@ -283,17 +292,19 @@ class _SwitchThresholdDialogState extends State<_SwitchThresholdDialog> {
           helperText: l.switchThresholdHint,
           helperMaxLines: 3,
           errorText: _error,
-          border: const OutlineInputBorder(),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(MinabRadii.button),
+          ),
         ),
         onChanged: (_) => setState(() => _error = null),
         onSubmitted: (_) => _submit(),
       ),
       actions: [
-        TextButton(
+        MinabGhostButton(
+          label: l.cancel,
           onPressed: () => Navigator.pop(context),
-          child: Text(l.cancel),
         ),
-        FilledButton(onPressed: _submit, child: Text(l.save)),
+        MinabPrimaryButton(label: l.save, onPressed: _submit),
       ],
     );
   }
@@ -322,7 +333,10 @@ String? accountReason(AppLocalizations l, Account a, double threshold) {
 /// Whether every account that has been read reports no limit, in which case
 /// the note must not name a monthly allowance that is not being applied.
 bool _noLimitNow(List<Account> list) {
-  final read = [for (final a in list) if (a.usage != null) a.usage!];
+  final read = [
+    for (final a in list)
+      if (a.usage != null) a.usage!,
+  ];
   return read.isNotEmpty && read.every((u) => u.unlimited);
 }
 
@@ -346,7 +360,7 @@ class _CreateAccountGuide extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Panel(
+    return MinabCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -415,14 +429,9 @@ class _AccountCard extends StatelessWidget {
     final usage = a.usage;
     return Opacity(
       opacity: a.enabled ? 1 : 0.6,
-      child: Card(
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: a.active
-              ? BorderSide(color: theme.colorScheme.primary, width: 1.5)
-              : BorderSide.none,
-        ),
+      child: MinabCard(
+        gradientBorder: a.active,
+        padding: EdgeInsets.zero,
         child: LayoutBuilder(
           builder: (context, box) {
             // A phone: the controls go under the account.
@@ -438,15 +447,15 @@ class _AccountCard extends StatelessWidget {
                     ),
                   )
                 : a.needsSignIn
-                ? FilledButton.tonal(
+                ? MinabPrimaryButton(
+                    label: l.signInAgain,
                     onPressed: () => _signInAgain(context),
-                    child: Text(l.signInAgain),
                   )
                 : !a.active && a.enabled && a.status == AccountStatus.ready
-                ? OutlinedButton(
+                ? MinabGhostButton(
+                    label: l.useNow,
                     onPressed: () =>
                         runShowingErrors(context, () => core.activate(a)),
-                    child: Text(l.useNow),
                   )
                 : null;
             final controls = <Widget>[
@@ -652,12 +661,15 @@ class _AccountCard extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MinabRadii.sheet),
+        ),
         title: Text(l.removeTitle),
         content: Text(l.removeBody(account.name)),
         actions: [
-          TextButton(
+          MinabGhostButton(
+            label: l.cancel,
             onPressed: () => Navigator.pop(context, false),
-            child: Text(l.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: StatusColors.bad),

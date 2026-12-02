@@ -8,6 +8,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import 'design_system.dart';
 import 'format.dart';
 import 'widgets.dart';
 
@@ -174,7 +175,9 @@ class _ConnectionsViewState extends State<ConnectionsView> {
                     isDense: true,
                     prefixIcon: const Icon(Icons.filter_list_rounded, size: 20),
                     hintText: l.filter,
-                    border: const OutlineInputBorder(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(MinabRadii.button),
+                    ),
                   ),
                   onChanged: (v) => setState(() => _text = v),
                 ),
@@ -223,8 +226,14 @@ class _ConnectionsViewState extends State<ConnectionsView> {
           child: Card(
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(MinabRadii.card),
+            ),
             child: visible.isEmpty
-                ? Center(child: Text(l.connectionsEmpty))
+                ? MinabEmptyState(
+                    icon: Icons.swap_vert_rounded,
+                    title: l.connectionsEmpty,
+                  )
                 : LayoutBuilder(
                     builder: (context, box) {
                       // Each column gets its least width and its share of
@@ -384,7 +393,7 @@ class _Row extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(MinabSpacing.sm),
           ),
           child: _oneLine(
             label,

@@ -6,6 +6,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import 'design_system.dart';
 import 'format.dart';
 import 'widgets.dart';
 
@@ -89,12 +90,15 @@ class _DataUsageViewState extends State<DataUsageView> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MinabRadii.sheet),
+        ),
         title: Text(l.usageResetTitle),
         content: SizedBox(width: 380, child: Text(l.usageResetBody)),
         actions: [
-          TextButton(
+          MinabGhostButton(
+            label: l.cancel,
             onPressed: () => Navigator.pop(context, false),
-            child: Text(l.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: StatusColors.bad),
@@ -126,7 +130,11 @@ class _DataUsageViewState extends State<DataUsageView> {
     final usage = _usage;
     final problem = _problem;
     if (usage == null && problem != null) {
-      return Panel(child: Text(describeProblem(l, problem)));
+      return MinabErrorState(
+        message: describeProblem(l, problem),
+        onRetry: _load,
+        retryLabel: l.retry,
+      );
     }
     if (usage == null) {
       return const Padding(
@@ -135,7 +143,10 @@ class _DataUsageViewState extends State<DataUsageView> {
       );
     }
     if (usage.days.isEmpty) {
-      return Panel(child: Text(l.usageNone, style: muted));
+      return MinabEmptyState(
+        icon: Icons.bar_chart_outlined,
+        title: l.usageNone,
+      );
     }
     const per = DataUsageView.daysPerPage;
     final pages = (usage.days.length + per - 1) ~/ per;
@@ -152,6 +163,9 @@ class _DataUsageViewState extends State<DataUsageView> {
         Card(
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(MinabRadii.card),
+          ),
           child: LayoutBuilder(
             builder: (context, box) {
               final columns = _Columns.of(box.maxWidth);
@@ -234,73 +248,67 @@ class _TotalCard extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final all = counts.all;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 10,
-              children: [
-                Text(
-                  l.usageTotal,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+    return MinabCard(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              Text(
+                l.usageTotal,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
-                SegmentedButton<_Period>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  segments: [
-                    ButtonSegment(value: _Period.all, label: Text(l.usageAll)),
-                    ButtonSegment(
-                      value: _Period.week,
-                      label: Text(l.usageWeek),
-                    ),
-                    ButtonSegment(
-                      value: _Period.month,
-                      label: Text(l.usageMonth),
-                    ),
-                  ],
-                  selected: {period},
-                  onSelectionChanged: (v) => onPeriod(v.first),
+              ),
+              SegmentedButton<_Period>(
+                showSelectedIcon: false,
+                style: const ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: _BigFigure(
-                    arrow: Icons.arrow_downward_rounded,
-                    cloud: Icons.cloud_download_rounded,
-                    color: downloadColor,
-                    name: l.usageDown,
-                    bytes: all.down,
+                segments: [
+                  ButtonSegment(value: _Period.all, label: Text(l.usageAll)),
+                  ButtonSegment(value: _Period.week, label: Text(l.usageWeek)),
+                  ButtonSegment(
+                    value: _Period.month,
+                    label: Text(l.usageMonth),
                   ),
+                ],
+                selected: {period},
+                onSelectionChanged: (v) => onPeriod(v.first),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _BigFigure(
+                  arrow: Icons.arrow_downward_rounded,
+                  cloud: Icons.cloud_download_rounded,
+                  color: downloadColor,
+                  name: l.usageDown,
+                  bytes: all.down,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _BigFigure(
-                    arrow: Icons.arrow_upward_rounded,
-                    cloud: Icons.cloud_upload_rounded,
-                    color: uploadColor,
-                    name: l.usageUp,
-                    bytes: all.up,
-                  ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _BigFigure(
+                  arrow: Icons.arrow_upward_rounded,
+                  cloud: Icons.cloud_upload_rounded,
+                  color: uploadColor,
+                  name: l.usageUp,
+                  bytes: all.up,
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -332,7 +340,7 @@ class _BigFigure extends StatelessWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 14),
         decoration: BoxDecoration(
           color: color.withValues(alpha: dark ? 0.14 : 0.08),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(MinabRadii.button),
           border: Border.all(
             color: color.withValues(alpha: dark ? 0.32 : 0.22),
           ),
@@ -603,7 +611,7 @@ class _TotalPill extends StatelessWidget {
           color: theme.colorScheme.primary.withValues(
             alpha: dark ? 0.22 : 0.12,
           ),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(MinabRadii.pill),
         ),
         child: Text(
           formatBytes(bytes),
