@@ -143,6 +143,7 @@ func TestExchangeSequentialOnlyAsksNextOnFailure(t *testing.T) {
 		client := srv1.Client()
 		transport := client.Transport.(*http.Transport).Clone()
 		transport.DialContext = dial
+		transport.DisableKeepAlives = true
 		transport.TLSClientConfig.ServerName = "example.com"
 		client.Transport = transport
 		return client

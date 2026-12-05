@@ -148,8 +148,9 @@ Future<void> _pumpServersPage(
   CoreController core,
   AppSettings settings, {
   Locale locale = const Locale('en'),
+  Size size = const Size(360, 800),
 }) async {
-  tester.view.physicalSize = const Size(360, 800);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
@@ -250,34 +251,32 @@ void main() {
       await core.refresh();
       final settings = AppSettings();
 
-      await _pumpServersPage(tester, core, settings);
+      await _pumpServersPage(tester, core, settings, size: const Size(400, 1800));
       final l = await AppLocalizations.delegate.load(const Locale('en'));
 
       // Smart Auto-Failover / Automatic monitoring must appear ABOVE Locations.
       final monitorHeader = find.text(l.autoMonitorSection);
       final locationsHeader = find.text(l.locationsSection);
-      await _scrollTo(tester, monitorHeader);
       final monitorY = tester.getTopLeft(monitorHeader).dy;
-      await _scrollTo(tester, locationsHeader);
       final locationsY = tester.getTopLeft(locationsHeader).dy;
       expect(monitorY, lessThan(locationsY));
 
       // Identical ping values and sort order across BOTH sections (NL 35ms, FR 125ms, DE No answer).
-      await _scrollTo(tester, monitorHeader, delta: -240);
-      expect(find.text(l.milliseconds(35)), findsWidgets);
+      expect(find.text(l.milliseconds(35)), findsNWidgets(2));
+      expect(find.text(l.milliseconds(125)), findsNWidgets(2));
+      expect(find.text(l.noAnswer), findsNWidgets(2));
+
       final nlFailoverY = tester.getTopLeft(find.text('Netherlands').first).dy;
       final frFailoverY = tester.getTopLeft(find.text('France').first).dy;
       final deFailoverY = tester.getTopLeft(find.text('Germany').first).dy;
       expect(nlFailoverY, lessThan(frFailoverY));
       expect(frFailoverY, lessThan(deFailoverY));
 
-      await _scrollTo(tester, find.text('Amsterdam'));
       final nlLocY = tester.getTopLeft(find.text('Netherlands').last).dy;
       final frLocY = tester.getTopLeft(find.text('France').last).dy;
       final deLocY = tester.getTopLeft(find.text('Germany').last).dy;
       expect(nlLocY, lessThan(frLocY));
       expect(frLocY, lessThan(deLocY));
-      expect(find.text(l.milliseconds(35)), findsWidgets);
     },
   );
 
@@ -304,11 +303,11 @@ void main() {
       await _pumpServersPage(tester, core, settings);
       final l = await AppLocalizations.delegate.load(const Locale('en'));
 
-      // Live background ping ms and failure chips appear in failover rows.
-      await _scrollTo(tester, find.text(l.milliseconds(44)));
-      expect(find.text(l.milliseconds(44)), findsOneWidget);
-      await _scrollTo(tester, find.text(l.noAnswer));
-      expect(find.text(l.noAnswer), findsOneWidget);
+      // Live background ping ms and failure chips appear in failover & location rows.
+      await _scrollTo(tester, find.text(l.milliseconds(44)).first);
+      expect(find.text(l.milliseconds(44)), findsAtLeastNWidgets(1));
+      await _scrollTo(tester, find.text(l.noAnswer).first);
+      expect(find.text(l.noAnswer), findsAtLeastNWidgets(1));
 
       // Monitor status label transitions: testing -> reconnecting -> switched.
       await _scrollTo(tester, find.text(l.monitorTesting));
@@ -335,8 +334,8 @@ void main() {
         of: find.text('Frankfurt'),
         matching: find.byType(InkWell),
       );
-      await _scrollTo(tester, find.text('Amsterdam'), delta: -180);
-      await _scrollTo(tester, find.text('Frankfurt'), delta: -180);
+      await _scrollTo(tester, find.text('Frankfurt'), delta: 180);
+      await _scrollTo(tester, find.text('Amsterdam'), delta: 180);
       expect(
         find.descendant(
           of: nlRow,
@@ -352,11 +351,11 @@ void main() {
         findsOneWidget,
       );
 
-      // Transition to no_healthy_server.
+      // Transition to no_healthy_server (in autoMonitorSection above Locations).
       api.monitorStatus = 'no_healthy_server';
       await core.refresh();
       await tester.pumpAndSettle();
-      await _scrollTo(tester, find.text(l.monitorNoHealthyServer));
+      await _scrollTo(tester, find.text(l.monitorNoHealthyServer), delta: -180);
       expect(find.text(l.monitorNoHealthyServer), findsOneWidget);
 
       // Disposing/leaving ServersPage must NOT stop or change core monitor config.

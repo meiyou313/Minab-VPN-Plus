@@ -584,7 +584,9 @@ func TestFirstWakeFailsOverWithinChosenCountry(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	d.RequestRestart()
+	d.SetOn(false)
+	waitMessage(t, d, PhaseOff, "Proxy off")
+	d.SetOn(true)
 	waitMessage(t, d, PhaseRunning, "Proxy running")
 
 	view, _ := d.StatusView()

@@ -1311,7 +1311,7 @@ void main() {
     tester,
   ) async {
     stillMotion(tester);
-    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.physicalSize = const Size(1200, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -1405,7 +1405,7 @@ void main() {
 
   testWidgets('lists servers by delay and uses one', (tester) async {
     stillMotion(tester);
-    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.physicalSize = const Size(1200, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
