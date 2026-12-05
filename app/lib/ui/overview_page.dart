@@ -465,6 +465,8 @@ class _DesktopHome extends StatelessWidget {
                     style: theme.textTheme.labelLarge?.copyWith(color: p.muted),
                   ),
                 ),
+              if (status.cleanExitDns)
+                _CleanExitDnsPill(label: l.cleanExitDnsBadge, palette: p, accent: accent),
               if (status.upstreamProxy.isNotEmpty)
                 _UpstreamProxyPill(
                   address: status.upstreamProxy,
@@ -656,6 +658,37 @@ class _HomePill extends StatelessWidget {
       shape: StadiumBorder(side: BorderSide(color: palette.cardBorder)),
     ),
     child: child,
+  );
+}
+
+class _CleanExitDnsPill extends StatelessWidget {
+  const _CleanExitDnsPill({
+    required this.label,
+    required this.palette,
+    required this.accent,
+  });
+
+  final String label;
+  final _HomePalette palette;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => _HomePill(
+    palette: palette,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.verified_user_rounded, size: 15, color: accent),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: accent,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -1299,6 +1332,12 @@ class _PhoneHome extends StatelessWidget {
                           ),
                         ),
                       ),
+                    if (status.cleanExitDns)
+                      _CleanExitDnsPill(
+                        label: l.cleanExitDnsBadge,
+                        palette: p,
+                        accent: accent,
+                      ),
                     if (status.upstreamProxy.isNotEmpty)
                       _UpstreamProxyPill(
                         address: status.upstreamProxy,
@@ -1620,7 +1659,7 @@ class _PhoneHome extends StatelessWidget {
                     );
                   },
                 ),
-              ] else if (settings.showAppModeSwitch &&
+              ] else if (!Platform.isAndroid &&
                   (status.systemProxySupported || status.tunSupported)) ...[
                 Center(
                   child: _ModeSwitch(

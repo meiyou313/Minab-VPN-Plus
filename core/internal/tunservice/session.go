@@ -90,10 +90,12 @@ func newSession(s *Server, owner *tunapi.Conn, client string, protocol int, m tu
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	dns := tun.NewDesktopFakeDNS()
+	dns.SetCleanDNS(m.CleanDNS)
 	sess := &session{
 		owner:  owner,
 		server: s,
-		dns:    tun.NewDesktopFakeDNS(),
+		dns:    dns,
 		dial:   dial,
 		associate: func(ctx context.Context) (*tun.UDPAssociation, error) {
 			return tun.SOCKS5Associate(ctx, m.Proxy, m.Username, m.Password)

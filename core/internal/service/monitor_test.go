@@ -542,3 +542,49 @@ func TestMonitorPutEndpointAndStatusView(t *testing.T) {
 		t.Fatalf("expected clean off state, got %+v", offView)
 	}
 }
+
+func TestPingAndMonitorBidirectionalSync(t *testing.T) {
+	d := newTestDaemon(t)
+	d.mu.Lock()
+	d.countries = []serverlist.Country{pingCountry("DE"), pingCountry("NL"), pingCountry("FR")}
+	d.mu.Unlock()
+	addTestAccount(t, d, "sync")
+	setCoreControlPlane(t, func(r *http.Request) (*http.Response, error) {
+		return coreResponse(r, http.StatusOK, `{"token":"`+lazyPassToken()+`"}`, quotaHeader(1)), nil
+	})
+	oldPing := pingLocations
+	t.Cleanup(func() { pingLocations = oldPing })
+	pingLocations = func(_ context.Context, targets []proxy.Candidate, _ string, _ func(proxy.LocationPing)) []proxy.LocationPing {
+		return []proxy.LocationPing{
+			{Code: "NL", Name: "Netherlands", PingMS: 42},
+			{Code: "DE", Name: "Germany", PingMS: 88},
+			{Code: "FR", Name: "France", Error: "timeout"},
+		}
+	}
+
+	if _, _, err := d.PingAll(context.Background(), nil, true, PingProgress{}); err != nil {
+		t.Fatal(err)
+	}
+	st := d.MonitorStatus()
+	if st.Pings["nl"] != 42 || st.Pings["de"] != 88 || st.Pings["fr"] != -1 {
+		t.Fatalf("manual PingAll did not sync into MonitorStatus.Pings: %+v", st.Pings)
+	}
+
+	// Background monitor updates must also merge back into d.pings.
+	d.recordMonitorPings([]string{"de", "nl", "fr"}, []proxy.LocationPing{
+		{Code: "NL", PingMS: 95},
+		{Code: "DE", PingMS: 31},
+		{Code: "FR", PingMS: 60},
+	})
+	locPings, _ := d.lastPings()
+	byCode := map[string]proxy.LocationPing{}
+	for _, p := range locPings {
+		byCode[p.Code] = p
+	}
+	if byCode["DE"].PingMS != 31 || byCode["NL"].PingMS != 95 || !byCode["FR"].OK() || byCode["FR"].PingMS != 60 {
+		t.Fatalf("recordMonitorPings did not sync back into lastPings: %+v", byCode)
+	}
+	if locPings[0].Code != "DE" || locPings[1].Code != "FR" || locPings[2].Code != "NL" {
+		t.Fatalf("lastPings not sorted by updated ping: %+v", locPings)
+	}
+}

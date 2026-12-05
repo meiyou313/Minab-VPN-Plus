@@ -687,6 +687,11 @@ class CoreService : VpnService() {
                 File(context.getExternalFilesDir(null), "import").takeIf { it.exists() }?.deleteRecursively()
             }
             return try {
+                // The phone's time zone: Go keeps UTC on Android, and a day
+                // of data usage would start at UTC midnight.
+                java.util.TimeZone.getDefault().let {
+                    mobile.Mobile.setTimeZone(it.id, it.getOffset(System.currentTimeMillis()) / 1000)
+                }
                 mobile.Mobile.start(dataDir(context).absolutePath, on)
                 null
             } catch (e: Exception) {

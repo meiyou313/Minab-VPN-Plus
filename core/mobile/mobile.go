@@ -64,6 +64,19 @@ const (
 // many peers would otherwise fill them.
 const tunMaxSessions = 3000
 
+// SetTimeZone sets the core's local time to the phone's: Go on Android does
+// not read the phone's time zone and keeps UTC, so a day (the data usage,
+// the logs) would start at UTC midnight (03:30 in Tehran). name is the IANA
+// zone (Asia/Tehran), found in Android's own time zone data; offsetSeconds,
+// the zone's offset now, stands in when it is not there.
+func SetTimeZone(name string, offsetSeconds int32) {
+	if loc, err := time.LoadLocation(name); err == nil {
+		time.Local = loc
+		return
+	}
+	time.Local = time.FixedZone(name, int(offsetSeconds))
+}
+
 // Start runs the daemon with its data in dataDir (created when missing),
 // with the proxy on or off (SetOn). It returns once the daemon is started;
 // Run continues in the background.
@@ -76,6 +89,7 @@ func Start(dataDir string, on bool) error {
 	if stopErr != nil && time.Since(stoppedAt) < restartPause {
 		return fmt.Errorf("the core stopped a moment ago: %w", stopErr)
 	}
+	checkPidfd()
 	paths, err := service.ResolveDataPaths(dataDir)
 	if err != nil {
 		return err

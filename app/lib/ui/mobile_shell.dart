@@ -381,6 +381,21 @@ class _SettingsListState extends State<_SettingsList> {
             ),
           ),
         ),
+        if (_query.isEmpty) ...[
+          const SizedBox(height: 16),
+          CleanExitDnsCard(
+            title: l.cleanExitDns,
+            value: core.status?.cleanExitDns ?? false,
+            onChanged: (v) => runShowingErrors(
+              context,
+              () => setCleanExitDnsSetting(core, v),
+            ),
+            onTap: () => open(
+              SettingsSection.dns,
+              settingsSectionName(l, SettingsSection.dns),
+            ),
+          ),
+        ],
         if (groups.isEmpty && hits.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 32),

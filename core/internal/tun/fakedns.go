@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
@@ -36,7 +37,22 @@ type FakeDNS struct {
 	// offsets run from first to size-2, then start again at first.
 	next, first, size uint32
 	// fixed names get these real addresses instead (A and AAAA).
-	fixed map[string][]netip.Addr
+	fixed    map[string][]netip.Addr
+	cleanDNS atomic.Bool
+}
+
+// SetCleanDNS enables or disables NXDOMAIN responses for Firefox/iCloud DoH
+// canary domains so browsers fall back to FakeDNS + remote exit resolution.
+func (f *FakeDNS) SetCleanDNS(on bool) {
+	f.cleanDNS.Store(on)
+}
+
+func isCanaryDomain(name string) bool {
+	switch name {
+	case "use-application-dns.net", "mask.icloud.com", "mask-h2.icloud.com":
+		return true
+	}
+	return false
 }
 
 // DesktopNet holds the desktop TUN adapter's own addresses: the first four
@@ -143,6 +159,11 @@ func (f *FakeDNS) Answer(query []byte) ([]byte, error) {
 		name := strings.ToLower(strings.TrimSuffix(q.Name.String(), "."))
 		if q.Class != dnsmessage.ClassINET || name == "" {
 			continue
+		}
+		if f.cleanDNS.Load() && isCanaryDomain(name) {
+			reply.RCode = dnsmessage.RCodeNameError
+			reply.Answers = nil
+			return reply.Pack()
 		}
 		if addrs, ok := f.fixed[name]; ok {
 			for _, addr := range addrs {

@@ -29,6 +29,8 @@ type fakeHost struct {
 
 func (h *fakeHost) TunMTU() int { return 0 }
 
+func (h *fakeHost) TunCleanDNS() bool { return false }
+
 func (h *fakeHost) TunPrograms() []config.TunProgram {
 	h.mu.Lock()
 	defer h.mu.Unlock()

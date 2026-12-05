@@ -206,6 +206,7 @@ List<(SettingsSection, String)> settingsIndex(AppLocalizations l) => [
   (SettingsSection.tun, l.sectionTun),
   (SettingsSection.tun, l.tunPrograms),
   (SettingsSection.tun, l.udpNoticeSetting),
+  (SettingsSection.dns, l.cleanExitDns),
   (SettingsSection.dns, l.dnsCustom),
   (SettingsSection.dns, l.dnsFallback),
   (SettingsSection.dns, l.dnsPreset),
@@ -526,6 +527,25 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
               ),
+              if (_query.isEmpty) ...[
+                const SizedBox(height: 16),
+                CleanExitDnsCard(
+                  title: l.cleanExitDns,
+                  value: _config != null
+                      ? _bool(['dns', 'clean_exit_dns'])
+                      : (_core.status?.cleanExitDns ?? false),
+                  onChanged: _saving
+                      ? null
+                      : (v) async {
+                          final ok = await runShowingErrors(
+                            context,
+                            () => setCleanExitDnsSetting(_core, v),
+                          );
+                          if (ok && mounted) await _load();
+                        },
+                  onTap: () => setState(() => _open = SettingsSection.dns),
+                ),
+              ],
               if (shown.isEmpty && hits.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 32),
@@ -1469,61 +1489,76 @@ class _SettingsPageState extends State<SettingsPage> {
       'cloudflare_dot': 'Cloudflare (DNS over TLS)',
       'custom': l.dnsCustom,
     };
-    return Panel(
-      title: l.sectionDns,
-      icon: Icons.dns_rounded,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Choice<String>(
-            icon: Icons.dns_outlined,
-            title: l.dnsPreset,
-            value: preset,
-            onChanged: _saving
-                ? null
-                : (v) {
-                    setState(() => _dnsPreset = v);
-                    if (v != 'custom') {
-                      _save({
-                        ['dns', 'servers']: _dnsPresets[v]!,
-                      }).then((_) {
-                        if (mounted) setState(() => _dnsPreset = null);
-                      });
-                    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CleanExitDnsCard(
+          title: l.cleanExitDns,
+          value: _bool(['dns', 'clean_exit_dns']),
+          onChanged: _saving
+              ? null
+              : (v) => _save({
+                  ['dns', 'clean_exit_dns']: v,
+                }),
+        ),
+        const SizedBox(height: 16),
+        Panel(
+          title: l.sectionDns,
+          icon: Icons.dns_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Choice<String>(
+                icon: Icons.dns_outlined,
+                title: l.dnsPreset,
+                value: preset,
+                onChanged: _saving
+                    ? null
+                    : (v) {
+                        setState(() => _dnsPreset = v);
+                        if (v != 'custom') {
+                          _save({
+                            ['dns', 'servers']: _dnsPresets[v]!,
+                          }).then((_) {
+                            if (mounted) setState(() => _dnsPreset = null);
+                          });
+                        }
+                      },
+                options: [for (final e in names.entries) (e.key, e.value, null)],
+              ),
+              if (preset == 'custom') ...[
+                const SizedBox(height: 16),
+                _TextSetting(
+                  label: l.dnsCustom,
+                  hint: l.dnsCustomHint,
+                  value: servers.join('\n'),
+                  multiline: true,
+                  onSave: (v) async {
+                    await _save({
+                      ['dns', 'servers']: _lines(v),
+                    });
+                    if (mounted) setState(() => _dnsPreset = null);
                   },
-            options: [for (final e in names.entries) (e.key, e.value, null)],
+                ),
+              ],
+              _Row(
+                icon: Icons.settings_backup_restore_rounded,
+                label: l.dnsFallback,
+                child: Switch(
+                  value: _bool(['dns', 'fallback_to_system']),
+                  onChanged: _saving
+                      ? null
+                      : (v) => _save({
+                          ['dns', 'fallback_to_system']: v,
+                        }),
+                ),
+              ),
+              const Divider(height: 24),
+              _DnsTest(core: _core, servers: servers),
+            ],
           ),
-          if (preset == 'custom') ...[
-            const SizedBox(height: 16),
-            _TextSetting(
-              label: l.dnsCustom,
-              hint: l.dnsCustomHint,
-              value: servers.join('\n'),
-              multiline: true,
-              onSave: (v) async {
-                await _save({
-                  ['dns', 'servers']: _lines(v),
-                });
-                if (mounted) setState(() => _dnsPreset = null);
-              },
-            ),
-          ],
-          _Row(
-            icon: Icons.settings_backup_restore_rounded,
-            label: l.dnsFallback,
-            child: Switch(
-              value: _bool(['dns', 'fallback_to_system']),
-              onChanged: _saving
-                  ? null
-                  : (v) => _save({
-                      ['dns', 'fallback_to_system']: v,
-                    }),
-            ),
-          ),
-          const Divider(height: 24),
-          _DnsTest(core: _core, servers: servers),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -3185,6 +3220,117 @@ class _DnsResultRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Updates `dns.clean_exit_dns` directly in the core config.
+Future<void> setCleanExitDnsSetting(CoreController core, bool enabled) =>
+    core.editSettings((config) {
+      final dns = switch (config['dns']) {
+        final Map<String, Object?> m => m,
+        _ => config['dns'] = <String, Object?>{},
+      };
+      dns['clean_exit_dns'] = enabled;
+    });
+
+/// Prominent, highlighted toggle card for Clean Exit DNS, shared across the
+/// Settings overview (desktop & mobile) and the DNS settings page.
+class CleanExitDnsCard extends StatelessWidget {
+  const CleanExitDnsCard({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.onTap,
+  });
+
+  final String title;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final tint = value
+        ? scheme.primary.withValues(alpha: dark ? 0.16 : 0.08)
+        : scheme.surfaceContainerHighest.withValues(alpha: dark ? 0.35 : 0.45);
+    final border = value
+        ? scheme.primary.withValues(alpha: 0.55)
+        : scheme.outlineVariant.withValues(alpha: 0.5);
+    final cardContent = Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: value
+                      ? scheme.primary.withValues(alpha: dark ? 0.28 : 0.14)
+                      : scheme.onSurface.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.verified_user_rounded,
+                  size: 20,
+                  color: value ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l.cleanExitDnsNote,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: value ? scheme.primary : scheme.onSurfaceVariant,
+                        fontWeight: value ? FontWeight.w600 : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Switch(value: value, onChanged: onChanged),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l.cleanExitDnsHint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Card(
+      margin: EdgeInsets.zero,
+      color: tint,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: border, width: value ? 1.4 : 1),
+      ),
+      child: onTap == null
+          ? cardContent
+          : InkWell(onTap: onTap, child: cardContent),
     );
   }
 }

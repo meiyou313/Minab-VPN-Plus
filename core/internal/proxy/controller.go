@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -26,8 +27,14 @@ type managedSession struct {
 	// afterRefusal: the pass was fetched because Mozilla refused the one
 	// before (refusedAgain); a renewed pass clears it.
 	afterRefusal bool
-	// server is the address of the proxy server the session is on.
+	// server is the address of the proxy server the session is on, and
+	// edge the spare address it was dialed at (invalid: the server's own).
 	server string
+	edge   netip.Addr
+	// tried is set once a tunnel was asked of the session, and opened once
+	// one opened: tried and never opened, its address may carry the
+	// handshake and nothing more (stallEdge).
+	tried, opened atomic.Bool
 	// reported is set once a tunnel's failure on the session was logged.
 	reported bool
 }
@@ -208,6 +215,7 @@ func NewController(cfg ControllerConfig) (*Controller, error) {
 			expiresAt: cfg.Pass.ExpiresAt(),
 			accepting: true,
 			server:    server.Addr,
+			edge:      sessionEdge(server.Addr),
 		},
 	}
 	controller.sessionFactory = func(token string) (proxySession, error) {
@@ -255,12 +263,14 @@ func (c *Controller) openTunnel(authority, clientKey string) (net.Conn, error) {
 			release()
 		} else {
 			var conn net.Conn
+			ms.tried.Store(true)
 			if affinitySession, ok := session.(clientAffinityTunnelOpener); ok {
 				conn, err = affinitySession.OpenTunnelForClient(authority, clientKey)
 			} else {
 				conn, err = session.OpenTunnel(authority)
 			}
 			if err == nil {
+				ms.opened.Store(true)
 				c.redialBackoff.opened()
 				c.passBackoff.opened()
 				c.failover.Worked(ms.server)
@@ -302,11 +312,28 @@ func (c *Controller) openTunnel(authority, clientKey string) (net.Conn, error) {
 		} else {
 			logx.Debug("upstream tunnel open failed; rebuilding proxy session attempt=%d max=%d err=%s", attempt+1, maxOpenTunnelRebuildRetries, logx.Err(lastErr))
 		}
+		c.noteDeadPath(failedSession, cause)
 		if err := c.rebuildSession(failedSession, cause); err != nil {
 			lastErr = fmt.Errorf("rebuilding upstream proxy session: %w", err)
 		}
 	}
 	return nil, lastErr
+}
+
+// noteDeadPath tells the spare addresses (stallEdge) about a session that
+// failed before any tunnel opened on it and without an answer of the
+// proxy's (a timeout, a reset, an unanswered keepalive): its address lets
+// the handshake through and stalls what follows, so the redial goes to
+// another. A refusal (an HTTP status) is an answer: the path works.
+func (c *Controller) noteDeadPath(ms *managedSession, cause error) {
+	if ms == nil || !ms.tried.Load() || ms.opened.Load() || cause == nil {
+		return
+	}
+	var answered *proxyConnectHTTPError
+	if errors.As(cause, &answered) || errors.Is(cause, ErrNoUsableSession) || closedByUs(cause) {
+		return
+	}
+	stallEdge(ms.server, ms.edge)
 }
 
 // firstToReport reports whether the caller is the first to report ms's
@@ -408,6 +435,7 @@ func (c *Controller) swapSession(newSession proxySession, rawToken string, expir
 		expiresAt: expiresAt,
 		accepting: true,
 		server:    c.server.Addr,
+		edge:      sessionEdge(c.server.Addr),
 	}
 	if old != nil {
 		old.accepting = false

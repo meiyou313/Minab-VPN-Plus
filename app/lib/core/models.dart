@@ -493,6 +493,7 @@ class CoreStatus {
       upstreamProxy = _str(j['upstream_proxy']),
       networkChangedAt = _time(j['network_changed_at']),
       dataDir = _str(j['data_dir']),
+      cleanExitDns = _bool(j['clean_exit_dns']),
       monitor = switch (_mapOrNull(j['monitor'])) {
         final m? => MonitorStatus.fromJson(m),
         null => null,
@@ -607,6 +608,7 @@ class CoreStatus {
   final String selection;
   final String selectionName;
   final String dataDir;
+  final bool cleanExitDns;
   final MonitorStatus? monitor;
 
   int get totalAccounts => accountCounts['total'] ?? 0;

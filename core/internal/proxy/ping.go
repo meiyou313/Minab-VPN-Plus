@@ -28,6 +28,9 @@ const (
 	pingSessionTimeout = 12 * time.Second
 
 	pingTotalLimit = 2 * time.Minute
+
+	probeFastestTimeout = 5 * time.Second
+	probeMaxCandidates  = 4
 )
 
 // pingParallel is how many locations are measured at once.
@@ -268,4 +271,81 @@ func FastestLocation(results []LocationPing) (LocationPing, bool) {
 		}
 	}
 	return LocationPing{}, false
+}
+
+// ProbeFastestCandidate probes up to probeMaxCandidates distinct candidates of
+// a single chosen location in parallel and returns the first healthy one to
+// complete a CONNECT to PingTarget along with its latency in milliseconds.
+func ProbeFastestCandidate(ctx context.Context, candidates []Candidate, token string) (Candidate, int64, bool) {
+	seen := make(map[string]bool, len(candidates))
+	unique := make([]Candidate, 0, min(len(candidates), probeMaxCandidates))
+	for _, c := range candidates {
+		key := strings.ToLower(strings.TrimSpace(c.Addr))
+		if key == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		unique = append(unique, c)
+		if len(unique) >= probeMaxCandidates {
+			break
+		}
+	}
+	if len(unique) == 0 {
+		return Candidate{}, 0, false
+	}
+
+	probeCtx, cancel := context.WithTimeout(ctx, probeFastestTimeout)
+	defer cancel()
+
+	type probeOutcome struct {
+		cand   Candidate
+		pingMS int64
+		err    error
+	}
+	ch := make(chan probeOutcome, len(unique))
+	for _, c := range unique {
+		go func(cand Candidate) {
+			proxyURL, err := NormalizeURL(cand.Addr)
+			if err != nil {
+				ch <- probeOutcome{err: err}
+				return
+			}
+			noteRecommended(proxyURL, cand.IsRecommended())
+			session, err := pingSessionDialer(proxyURL, token, probeFastestTimeout)
+			if err != nil {
+				ch <- probeOutcome{err: err}
+				return
+			}
+			if probeCtx.Err() != nil {
+				_ = session.Close()
+				ch <- probeOutcome{err: probeCtx.Err()}
+				return
+			}
+			start := time.Now()
+			conn, err := session.OpenTunnel(PingTarget)
+			elapsed := time.Since(start)
+			if conn != nil {
+				_ = conn.Close()
+			}
+			_ = session.Close()
+			if err != nil {
+				ch <- probeOutcome{err: err}
+				return
+			}
+			ch <- probeOutcome{cand: cand, pingMS: max(1, elapsed.Milliseconds())}
+		}(c)
+	}
+
+	for range unique {
+		select {
+		case <-probeCtx.Done():
+			return Candidate{}, 0, false
+		case res := <-ch:
+			if res.err == nil {
+				cancel()
+				return res.cand, res.pingMS, true
+			}
+		}
+	}
+	return Candidate{}, 0, false
 }

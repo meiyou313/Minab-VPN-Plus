@@ -35,7 +35,9 @@ type tunHost interface {
 	SetTunStatus(service.TunStatus)
 	ReconnectUpstream()
 	TunPrograms() []config.TunProgram
+	// MTU (open):
 	TunMTU() int
+	TunCleanDNS() bool
 	VPNUDPPorts() []proxy.PortRange
 	NoteRefusedUDP(program, path string)
 }
@@ -229,7 +231,7 @@ func (t *tunSync) start(ctx context.Context) {
 		udpPorts = append(udpPorts, tunapi.PortRange{From: r.From, To: r.To})
 	}
 	// tun.mtu; a service of an older protocol keeps its own.
-	reply, err := t.ask(conn, tunapi.Message{Type: tunapi.TypeOpen, Proxy: addr, Username: user, Password: password, Programs: programs, UDPPorts: udpPorts, MTU: t.host.TunMTU()})
+	reply, err := t.ask(conn, tunapi.Message{Type: tunapi.TypeOpen, Proxy: addr, Username: user, Password: password, Programs: programs, UDPPorts: udpPorts, MTU: t.host.TunMTU(), CleanDNS: t.host.TunCleanDNS()})
 	if err == nil && (reply.Type != tunapi.TypeOpened || reply.Interface == nil) {
 		err = fmt.Errorf("unexpected reply %q", reply.Type)
 	}

@@ -316,6 +316,11 @@ func (o *RoutedOpener) OpenUDP(authority, clientKey string) (UDPTunnel, error) {
 	if err != nil {
 		return nil, err
 	}
+	if o.cleanExitDNS.Load() && isDoHEndpoint(host, port) {
+		o.blocked.Add(1)
+		logx.Debug("clean exit dns blocked target=%s udp", logx.Target(authority))
+		return nil, ErrBlockedByRule
+	}
 	switch o.decide(host) {
 	case routing.Direct:
 		o.direct.Add(1)

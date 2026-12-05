@@ -245,3 +245,33 @@ func pingParallelForTest(n int) int {
 	pingParallel = n
 	return old
 }
+
+func TestProbeFastestCandidateReturnsFirstHealthy(t *testing.T) {
+	sessions := map[string]*fakePingSession{
+		"fi-dead.example": {refuse: true},
+		"fi-slow.example": {delay: 120 * time.Millisecond},
+		"fi-fast.example": {delay: 5 * time.Millisecond},
+	}
+	old := pingSessionDialer
+	pingSessionDialer = func(u *url.URL, token string, _ time.Duration) (proxySession, error) {
+		s, ok := sessions[u.Hostname()]
+		if !ok {
+			return nil, errors.New("dial failed")
+		}
+		return s, nil
+	}
+	defer func() { pingSessionDialer = old }()
+
+	cands := []Candidate{
+		{Addr: "fi-dead.example:2499", CountryCode: "FI"},
+		{Addr: "fi-slow.example:2499", CountryCode: "FI"},
+		{Addr: "fi-fast.example:2499", CountryCode: "FI"},
+	}
+	winner, pingMS, ok := ProbeFastestCandidate(context.Background(), cands, "tok")
+	if !ok {
+		t.Fatal("expected ProbeFastestCandidate to find a healthy candidate")
+	}
+	if winner.Addr != "fi-fast.example:2499" || pingMS < 1 {
+		t.Fatalf("got winner=%+v pingMS=%d, want fi-fast.example:2499", winner, pingMS)
+	}
+}

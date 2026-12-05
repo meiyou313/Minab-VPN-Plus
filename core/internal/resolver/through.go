@@ -50,10 +50,11 @@ func NewThrough(dial DialFunc) *Resolver {
 	return r
 }
 
-// Exchange sends a whole DNS query in wire format to every DNS-over-HTTPS
-// server at once and returns the first answer as it is, for DNS a client
-// sends through the proxy (Mozilla does not connect to port 53). Servers
-// of other kinds are not asked.
+// Exchange sends a whole DNS query in wire format to DNS-over-HTTPS servers
+// through Mozilla (sequentially when SetSequential(true) is enabled so only
+// one upstream ISP sees the query, otherwise racing all servers concurrently),
+// for DNS a client sends through the proxy (Mozilla does not connect to port 53).
+// Servers of other kinds are not asked.
 func (r *Resolver) Exchange(ctx context.Context, query []byte) ([]byte, error) {
 	var servers []*dohServer
 	if r != nil {
@@ -65,6 +66,25 @@ func (r *Resolver) Exchange(ctx context.Context, query []byte) ([]byte, error) {
 	}
 	if len(servers) == 0 {
 		return nil, errors.New("no DNS-over-HTTPS server to ask")
+	}
+	if r.sequential.Load() {
+		var errs serverErrors
+		for _, s := range servers {
+			if ctx.Err() != nil {
+				break
+			}
+			tryCtx, cancel := context.WithTimeout(ctx, queryTimeout)
+			msg, err := s.exchange(tryCtx, query)
+			cancel()
+			if err == nil {
+				return msg, nil
+			}
+			errs = append(errs, fmt.Errorf("%s: %w", s.String(), err))
+		}
+		if len(errs) == 0 && ctx.Err() != nil {
+			return nil, fmt.Errorf("asking DNS over HTTPS failed: %w", ctx.Err())
+		}
+		return nil, fmt.Errorf("asking DNS over HTTPS failed: %w", errs)
 	}
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()

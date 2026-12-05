@@ -950,7 +950,7 @@
     }
   },
   "failoverServers": "Failover servers",
-  "failoverServersHint": "Pick from the locations above after a delay test. The app switches to the healthy one with the lowest ping.",
+  "failoverServersHint": "Pick from the locations below after a delay test. The app switches to the healthy one with the lowest ping.",
   "failoverTests": "Tests to confirm outage",
   "monitorWatching": "Watching the connection",
   "monitorTesting": "Checking connection…",
@@ -1168,5 +1168,9 @@
   "relayTestPassed": "Relay is ready",
   "relayTestFailed": "Relay health could not be confirmed",
   "relayTestCopy": "Copy report",
-  "relayTestInterrupted": "The test ended before a complete result was received."
+  "relayTestInterrupted": "The test ended before a complete result was received.",
+  "cleanExitDns": "Clean Exit DNS (Firefox Mode)",
+  "cleanExitDnsBadge": "Clean DNS",
+  "cleanExitDnsHint": "Routes all DNS resolution exclusively through Mozilla's exit server by blocking competing browser DoH resolvers and dual-ISP queries. Matches the official Firefox VPN extension in TUN and Android VPN modes.",
+  "cleanExitDnsNote": "Best results in TUN mode (Windows) and VPN mode (Android)."
 }

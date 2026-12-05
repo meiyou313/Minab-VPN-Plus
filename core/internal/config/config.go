@@ -316,6 +316,10 @@ type DNS struct {
 	Servers []string `json:"servers"`
 	// FallbackToSystem uses the system resolver when every server fails.
 	FallbackToSystem bool `json:"fallback_to_system"`
+	// CleanExitDNS keeps domain resolution exclusively inside Mozilla's
+	// exit by blocking competing browser DoH/DoT endpoints, signaling
+	// Firefox's canary domain, and querying ThroughServers sequentially.
+	CleanExitDNS bool `json:"clean_exit_dns,omitempty"`
 }
 
 // Logging configures log detail.

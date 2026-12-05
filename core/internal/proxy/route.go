@@ -50,6 +50,11 @@ type RouteCounts struct {
 type RoutedOpener struct {
 	upstream tunnelOpener
 	router   atomic.Pointer[routing.Router]
+	through  *resolver.Resolver
+	// cleanExitDNS blocks competing browser DoH/DoT resolvers, disables
+	// extra ResolveDomains lookups, and switches through-resolver to
+	// sequential single-ISP fallback.
+	cleanExitDNS atomic.Bool
 	// dial connects directly for clients on this machine, dialRemote for
 	// clients on other devices; tests replace them.
 	dial, dialRemote func(ctx context.Context, network, address string) (net.Conn, error)
@@ -127,7 +132,11 @@ func LocalAddress(host string) bool {
 func (o *RoutedOpener) decide(host string) routing.Action {
 	action := routing.Proxy
 	if r := o.router.Load(); r != nil {
-		action = r.Decide(context.Background(), host, o.lookup)
+		lookup := o.lookup
+		if o.cleanExitDNS.Load() {
+			lookup = nil
+		}
+		action = r.Decide(context.Background(), host, lookup)
 	}
 	if action == routing.Proxy && LocalAddress(host) {
 		return routing.Direct
@@ -158,12 +167,103 @@ func NewRoutedOpener(upstream tunnelOpener) *RoutedOpener {
 	names := resolver.NewThrough(func(_ context.Context, _, address string) (net.Conn, error) {
 		return upstream.OpenTunnel(address)
 	})
+	o.through = names
 	o.lookup = func(ctx context.Context, host string) ([]netip.Addr, error) {
 		result, err := names.Lookup(ctx, host)
 		return result.Addrs, err
 	}
 	o.exchange = names.Exchange
 	return o
+}
+
+// SetCleanExitDNS toggles Clean Exit DNS mode live on this opener.
+func (o *RoutedOpener) SetCleanExitDNS(on bool) {
+	if o == nil {
+		return
+	}
+	o.cleanExitDNS.Store(on)
+	o.through.SetSequential(on)
+}
+
+var dohHostnames = map[string]bool{
+	"dns.google":                         true,
+	"dns.google.com":                     true,
+	"dns64.dns.google":                   true,
+	"cloudflare-dns.com":                 true,
+	"mozilla.cloudflare-dns.com":         true,
+	"chrome.cloudflare-dns.com":          true,
+	"security.cloudflare-dns.com":        true,
+	"family.cloudflare-dns.com":          true,
+	"1dot1dot1dot1.cloudflare-dns.com":   true,
+	"odoh.cloudflare-dns.com":            true,
+	"one.one.one.one":                    true,
+	"dns.quad9.net":                      true,
+	"dns9.quad9.net":                     true,
+	"dns10.quad9.net":                    true,
+	"dns11.quad9.net":                    true,
+	"doh.opendns.com":                    true,
+	"doh.umbrella.com":                   true,
+	"dns.nextdns.io":                     true,
+	"firefox.dns.nextdns.io":             true,
+	"dns.adguard-dns.com":                true,
+	"dns.adguard.com":                    true,
+	"unfiltered.adguard-dns.com":         true,
+	"family.adguard-dns.com":             true,
+	"doh.cleanbrowsing.org":              true,
+	"doh.dns.sb":                         true,
+	"dns.alidns.com":                     true,
+	"doh.pub":                            true,
+	"sky.rethinkdns.com":                 true,
+	"dns.mullvad.net":                    true,
+	"doh.mullvad.net":                    true,
+	"base.dns.mullvad.net":               true,
+	"extended.dns.mullvad.net":           true,
+}
+
+var dohIPLiterals = map[string]bool{
+	"1.1.1.1":              true,
+	"1.0.0.1":              true,
+	"1.1.1.2":              true,
+	"1.0.0.2":              true,
+	"1.1.1.3":              true,
+	"1.0.0.3":              true,
+	"8.8.8.8":              true,
+	"8.8.4.4":              true,
+	"9.9.9.9":              true,
+	"149.112.112.112":      true,
+	"9.9.9.10":             true,
+	"9.9.9.11":             true,
+	"208.67.222.222":       true,
+	"208.67.220.220":       true,
+	"94.140.14.14":         true,
+	"94.140.15.15":         true,
+	"2606:4700:4700::1111": true,
+	"2606:4700:4700::1001": true,
+	"2001:4860:4860::8888": true,
+	"2001:4860:4860::8844": true,
+	"2620:fe::fe":          true,
+	"2620:fe::9":           true,
+}
+
+func isDoHEndpoint(host, port string) bool {
+	h := strings.ToLower(strings.TrimSuffix(strings.Trim(host, "[]"), "."))
+	switch h {
+	case "use-application-dns.net", "mask.icloud.com", "mask-h2.icloud.com":
+		return true
+	}
+	if port == "853" {
+		return true
+	}
+	if port != "443" {
+		return false
+	}
+	if dohHostnames[h] {
+		return true
+	}
+	if addr, err := netip.ParseAddr(h); err == nil {
+		return dohIPLiterals[addr.Unmap().String()]
+	}
+	return false
 }
 
 // Lookup resolves host the way the router's IP rules see it: through
@@ -286,7 +386,12 @@ func (o *RoutedOpener) openPush(authority, clientKey string) (conn net.Conn, ok 
 
 // OpenTunnelForClient keeps the client affinity of the upstream pool.
 func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Conn, error) {
-	if host, _, err := net.SplitHostPort(authority); err == nil {
+	if host, port, err := net.SplitHostPort(authority); err == nil {
+		if o.cleanExitDNS.Load() && isDoHEndpoint(host, port) {
+			o.blocked.Add(1)
+			logx.Debug("clean exit dns blocked target=%s", logx.Target(authority))
+			return nil, ErrBlockedByRule
+		}
 		switch o.decide(host) {
 		case routing.Direct:
 			o.direct.Add(1)

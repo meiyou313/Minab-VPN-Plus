@@ -62,6 +62,7 @@ class _ServersPageState extends State<ServersPage> {
   String? _lastStatusSelection;
   MonitorConfig? _draftMonitor;
   bool _migratedLegacyMonitor = false;
+  final Map<String, DateTime> _manualPingAt = {};
 
   @override
   void initState() {
@@ -257,14 +258,19 @@ class _ServersPageState extends State<ServersPage> {
       case 'location':
         final loc = event.location;
         if (loc == null) return;
+        _manualPingAt[loc.code.toLowerCase()] = DateTime.now();
         _replace({loc.code: loc});
         _pending = {..._pending}..remove(loc.code);
         _done++;
       case 'result':
         final result = event.result;
         if (result == null) return;
+        final at = result.pingedAt ?? DateTime.now();
+        for (final loc in result.locations) {
+          _manualPingAt[loc.code.toLowerCase()] = at;
+        }
         _replace({for (final loc in result.locations) loc.code: loc});
-        _pingedAt = result.pingedAt ?? DateTime.now();
+        _pingedAt = at;
         final answered = result.locations.where((loc) => loc.answered).length;
         _summary = l.delaySummary(answered, result.locations.length);
         _finish();
@@ -296,14 +302,43 @@ class _ServersPageState extends State<ServersPage> {
     setState(_finish);
   }
 
+  /// Resolves the most up-to-date Location (merging live background monitor
+  /// delays when newer than any manual Real Delay run on this page) so both
+  /// Smart Auto-Failover and Locations show identical delays and sort order.
+  Location _effectiveLocation(Location loc, MonitorStatus? monitorStatus) {
+    if (_testing) return loc;
+    final code = loc.code.toLowerCase();
+    final livePing = monitorStatus?.pings[code];
+    if (livePing == null) return loc;
+    final manualAt = _manualPingAt[code];
+    final monitorAt = monitorStatus?.lastCheckAt;
+    if (manualAt != null &&
+        (monitorAt == null || !monitorAt.isAfter(manualAt))) {
+      return loc;
+    }
+    return Location.fromJson({
+      'code': loc.code,
+      'name': loc.name,
+      'city': loc.city,
+      'server': loc.server,
+      'recommended': loc.recommended,
+      'ping_ms': livePing > 0 ? livePing : 0,
+      'ping_error': livePing < 0 ? 'timeout' : '',
+    });
+  }
+
   /// Every country, without Mozilla's recommended location (the choice
   /// above), fastest first, then by name in the app's language. While a
   /// test runs, a location waiting for its result keeps its place by its
   /// last figure, and each result moves its row (it slides: [_Slide]).
-  List<Location> _countries(AppLocalizations l) {
+  List<Location> _countries(
+    AppLocalizations l,
+    MonitorStatus? monitorStatus,
+  ) {
     final list = [
       for (final loc in _locations ?? const <Location>[])
-        if (!isRecommendedPlace(loc.code)) loc,
+        if (!isRecommendedPlace(loc.code))
+          _effectiveLocation(loc, monitorStatus),
     ];
     list.sort((a, b) {
       final da = a.answered ? a.pingMs : 1 << 30;
@@ -332,7 +367,7 @@ class _ServersPageState extends State<ServersPage> {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final chosen = _country.toLowerCase();
-    final countries = _countries(l);
+    final countries = _countries(l, monitorStatus);
     final recommended = (_locations ?? const <Location>[])
         .where((loc) => isRecommendedPlace(loc.code))
         .firstOrNull;
@@ -376,6 +411,89 @@ class _ServersPageState extends State<ServersPage> {
               onTap: () => _choose('fastest'),
             ),
           ],
+        ),
+        // Minab VPN Plus: automatic background monitoring owned by the Go
+        // core, placed above Locations and sorted/updated identically to it.
+        const SizedBox(height: 20),
+        _SectionHeader(title: l.autoMonitorSection),
+        Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _monitorRow(
+                  title: l.smartFailover,
+                  subtitle: l.smartFailoverHint,
+                  value: monitorConfig.smartFailoverEnabled,
+                  onChanged: (v) => unawaited(
+                    _saveMonitor(monitorConfig.copyWith(smartFailoverEnabled: v)),
+                  ),
+                ),
+                if (monitorConfig.smartFailoverEnabled) ...[
+                  _intervalSlider(
+                    seconds:
+                        _failoverIntervalDraft ??
+                        monitorConfig.failoverIntervalSec,
+                    onChanged: (v) =>
+                        setState(() => _failoverIntervalDraft = v),
+                    onChangeEnd: (v) {
+                      _failoverIntervalDraft = null;
+                      unawaited(
+                        _saveMonitor(
+                          monitorConfig.copyWith(failoverIntervalSec: v),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l.failoverServers,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(l.failoverServersHint, style: muted),
+                  const SizedBox(height: 4),
+                  for (final loc in countries)
+                    _failoverServerRow(l, loc, monitorConfig),
+                ],
+                const Divider(height: 16),
+                _monitorRow(
+                  title: l.autoReconnect,
+                  subtitle: l.autoReconnectHint,
+                  value: monitorConfig.autoReconnectEnabled,
+                  onChanged: (v) => unawaited(
+                    _saveMonitor(monitorConfig.copyWith(autoReconnectEnabled: v)),
+                  ),
+                ),
+                if (monitorConfig.autoReconnectEnabled)
+                  _intervalSlider(
+                    seconds:
+                        _reconnectIntervalDraft ??
+                        monitorConfig.autoReconnectIntervalSec,
+                    onChanged: (v) =>
+                        setState(() => _reconnectIntervalDraft = v),
+                    onChangeEnd: (v) {
+                      _reconnectIntervalDraft = null;
+                      unawaited(
+                        _saveMonitor(
+                          monitorConfig.copyWith(autoReconnectIntervalSec: v),
+                        ),
+                      );
+                    },
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  _monitorStatusText(l, monitorConfig, monitorStatus),
+                  style: muted,
+                ),
+                const SizedBox(height: 6),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 20),
         _SectionHeader(
@@ -453,89 +571,6 @@ class _ServersPageState extends State<ServersPage> {
                 ),
             ],
           ),
-        // Minab VPN Plus: automatic background monitoring owned by the Go
-        // core, so it runs across page switches and when the screen turns off.
-        const SizedBox(height: 20),
-        _SectionHeader(title: l.autoMonitorSection),
-        Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _monitorRow(
-                  title: l.smartFailover,
-                  subtitle: l.smartFailoverHint,
-                  value: monitorConfig.smartFailoverEnabled,
-                  onChanged: (v) => unawaited(
-                    _saveMonitor(monitorConfig.copyWith(smartFailoverEnabled: v)),
-                  ),
-                ),
-                if (monitorConfig.smartFailoverEnabled) ...[
-                  _intervalSlider(
-                    seconds:
-                        _failoverIntervalDraft ??
-                        monitorConfig.failoverIntervalSec,
-                    onChanged: (v) =>
-                        setState(() => _failoverIntervalDraft = v),
-                    onChangeEnd: (v) {
-                      _failoverIntervalDraft = null;
-                      unawaited(
-                        _saveMonitor(
-                          monitorConfig.copyWith(failoverIntervalSec: v),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l.failoverServers,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(l.failoverServersHint, style: muted),
-                  const SizedBox(height: 4),
-                  for (final loc in countries)
-                    _failoverServerRow(l, loc, monitorConfig, monitorStatus),
-                ],
-                const Divider(height: 16),
-                _monitorRow(
-                  title: l.autoReconnect,
-                  subtitle: l.autoReconnectHint,
-                  value: monitorConfig.autoReconnectEnabled,
-                  onChanged: (v) => unawaited(
-                    _saveMonitor(monitorConfig.copyWith(autoReconnectEnabled: v)),
-                  ),
-                ),
-                if (monitorConfig.autoReconnectEnabled)
-                  _intervalSlider(
-                    seconds:
-                        _reconnectIntervalDraft ??
-                        monitorConfig.autoReconnectIntervalSec,
-                    onChanged: (v) =>
-                        setState(() => _reconnectIntervalDraft = v),
-                    onChangeEnd: (v) {
-                      _reconnectIntervalDraft = null;
-                      unawaited(
-                        _saveMonitor(
-                          monitorConfig.copyWith(autoReconnectIntervalSec: v),
-                        ),
-                      );
-                    },
-                  ),
-                const SizedBox(height: 4),
-                Text(
-                  _monitorStatusText(l, monitorConfig, monitorStatus),
-                  style: muted,
-                ),
-                const SizedBox(height: 6),
-              ],
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -617,24 +652,11 @@ class _ServersPageState extends State<ServersPage> {
     AppLocalizations l,
     Location loc,
     MonitorConfig config,
-    MonitorStatus? monitorStatus,
   ) {
     final code = loc.code.toLowerCase();
     final selected = config.failoverServers.contains(code);
     final count = config.failoverTestsFor(code);
     final theme = Theme.of(context);
-    final livePing = monitorStatus?.pings[code];
-    final displayLoc = livePing != null
-        ? Location.fromJson({
-            'code': loc.code,
-            'name': loc.name,
-            'city': loc.city,
-            'server': loc.server,
-            'recommended': loc.recommended,
-            'ping_ms': livePing > 0 ? livePing : 0,
-            'ping_error': livePing < 0 ? 'timeout' : '',
-          })
-        : loc;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -662,7 +684,7 @@ class _ServersPageState extends State<ServersPage> {
               ),
             ),
             const SizedBox(width: 8),
-            _Delay(location: displayLoc, testing: _pending.contains(loc.code)),
+            _Delay(location: loc, testing: _pending.contains(loc.code)),
           ],
         ),
         if (selected)

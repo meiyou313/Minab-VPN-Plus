@@ -143,6 +143,7 @@ type StatusView struct {
 	Dashboard    map[string]any              `json:"dashboard"`
 	DataDir      string                      `json:"data_dir"`
 	DNS          string                      `json:"dns"`
+	CleanExitDNS bool                        `json:"clean_exit_dns"`
 	Version      string                      `json:"version"`
 	// CanExit is set when POST /app/exit can end the hosting process.
 	CanExit bool `json:"can_exit"`
@@ -207,6 +208,7 @@ func (d *Daemon) StatusView() (StatusView, error) {
 	d.mu.Lock()
 	view := StatusView{State: d.state, LastTest: d.lastTest, DataDir: d.paths.Dir, Threshold: cfg.Accounts.SwitchThresholdPercent}
 	view.DNS = dnsDescription(cfg.DNS)
+	view.CleanExitDNS = cfg.DNS.CleanExitDNS
 	view.Version = version.Current
 	view.CanExit = d.ExitApp != nil
 	view.OpenFolderRequest = d.folderRequests.Load()
@@ -758,47 +760,82 @@ var (
 	connectTimeout   = config.ConnectTimeout
 )
 
-// runConnectionTest tests engine and records the result and, from it, the
-// public IP.
+// runConnectionTest tests engine and records the result immediately so Home
+// transitions to Connected without waiting on external exit-IP probes; when
+// exitCheckTimeout > 0, VerifyExit runs asynchronously in the background.
 func (d *Daemon) runConnectionTest(engine *proxyEngine, controller *proxy.Controller, why string) proxy.ConnectionTestResult {
-	result := proxy.RunConnectionTest(controller, proxy.ConnectionTestURL, exitCheckTimeout, proxy.ConnectionTestTimeout)
+	result := proxy.RunConnectionTest(controller, proxy.ConnectionTestURL, 0, proxy.ConnectionTestTimeout)
 	// The session under the test was replaced while it ran (a reconnect on
 	// a new network, a renewal): that says nothing about the connection, so
 	// the test runs again at once on the session in place now.
 	if !result.OK && proxy.SessionReplaced(result.Error) {
 		if again := engine.reserve(); again != nil {
-			result = proxy.RunConnectionTest(again, proxy.ConnectionTestURL, exitCheckTimeout, proxy.ConnectionTestTimeout)
+			result = proxy.RunConnectionTest(again, proxy.ConnectionTestURL, 0, proxy.ConnectionTestTimeout)
 			engine.releaseFunc()()
 		}
 	}
 	if !result.OK {
 		result.ErrorCode = checkedFailure(result.ErrorCode)
 	}
-	exit := result.Exit()
 	d.mu.Lock()
 	if d.engine == engine && !d.off {
 		d.lastTest = &result
-		if exit.IP() != "" {
-			d.exit = &exit
-		}
 	}
 	d.mu.Unlock()
 	if !result.OK {
 		logx.Warn("connection test failed reason=%s err=%s", why, result.Error)
 		return result
 	}
-	// The app asks for a test as the proxy connects, right after the one
-	// the proxy runs itself: the same answer again is not logged twice.
 	logPass := logx.Info
-	if d.testPassRepeats(exit.Place(), time.Now()) {
+	if d.testPassRepeats(result.Target, time.Now()) {
 		logPass = logx.Debug
 	}
-	logPass("connection test passed reason=%s total_ms=%d tunnel_ms=%d ipv4=%s ipv6=%s place=%q", why, result.TotalMS, result.TunnelMS, result.ExitIPv4, result.ExitIPv6, exit.Place())
-	if selected, _ := engine.selection(); selected.CountryCode != "" && exit.CountryCode != "" && !strings.EqualFold(selected.CountryCode, exit.CountryCode) && !selected.IsRecommended() {
-		code := selected.CountryCode
-		logx.Warn("public IP country differs from the selected location configured_country_code=%s public_ip_country_code=%s", code, exit.CountryCode)
+	logPass("connection test passed reason=%s total_ms=%d tunnel_ms=%d", why, result.TotalMS, result.TunnelMS)
+	if exitCheckTimeout > 0 && why != "delay not measured" {
+		go d.probeExitAsync(engine, exitCheckTimeout)
 	}
 	return result
+}
+
+func (d *Daemon) probeExitAsync(engine *proxyEngine, timeout time.Duration) {
+	if !d.exitProbing.CompareAndSwap(false, true) {
+		return
+	}
+	defer d.exitProbing.Store(false)
+	if d.currentEngine() != engine || d.isOff() {
+		return
+	}
+	controller := engine.reserve()
+	if controller == nil {
+		return
+	}
+	defer engine.releaseFunc()()
+	exit, err := proxy.VerifyExit(controller, timeout)
+	d.mu.Lock()
+	if d.engine == engine && !d.off {
+		if err != nil {
+			if d.lastTest != nil {
+				updated := *d.lastTest
+				updated.ExitError = err.Error()
+				d.lastTest = &updated
+			}
+		} else {
+			d.exit = &exit
+			if d.lastTest != nil {
+				updated := *d.lastTest
+				updated.ExitIPv4, updated.ExitIPv6 = exit.IPv4, exit.IPv6
+				updated.ExitCountry, updated.ExitCity, updated.ExitNetwork = exit.CountryCode, exit.City, exit.Network
+				d.lastTest = &updated
+			}
+		}
+	}
+	d.mu.Unlock()
+	if err == nil {
+		logx.Info("exit verified ipv4=%s ipv6=%s place=%q", exit.IPv4, exit.IPv6, exit.Place())
+		if selected, _ := engine.selection(); selected.CountryCode != "" && exit.CountryCode != "" && !strings.EqualFold(selected.CountryCode, exit.CountryCode) && !selected.IsRecommended() {
+			logx.Warn("public IP country differs from the selected location configured_country_code=%s public_ip_country_code=%s", selected.CountryCode, exit.CountryCode)
+		}
+	}
 }
 
 // testPassRepeats notes a passed connection test at place and reports

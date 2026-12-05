@@ -75,11 +75,20 @@ type Resolver struct {
 	// system is the system resolver.
 	system func(ctx context.Context, host string) (Result, error)
 
-	mu    sync.Mutex
-	cache map[string]cacheEntry
+	mu         sync.Mutex
+	cache      map[string]cacheEntry
+	sequential atomic.Bool
 	// serversFailed is when the servers last all failed; zero once they
 	// answer again.
 	serversFailed time.Time
+}
+
+// SetSequential makes Exchange query DoH servers one by one in order instead
+// of racing them concurrently, avoiding dual-ISP queries for Clean Exit DNS.
+func (r *Resolver) SetSequential(on bool) {
+	if r != nil {
+		r.sequential.Store(on)
+	}
 }
 
 type cacheEntry struct {
@@ -225,6 +234,10 @@ func (r *Resolver) Lookup(ctx context.Context, host string) (Result, error) {
 	}
 	result, ttl, err := r.race(ctx, host)
 	if err != nil {
+		if !errors.Is(ctx.Err(), context.Canceled) {
+			// A deadline that ran out is the servers not answering too.
+			err = serversOnlyError{err}
+		}
 		return Result{}, err
 	}
 	r.remember(host, result, clampTTL(ttl))
@@ -262,6 +275,10 @@ func (r *Resolver) LookupIPv6(ctx context.Context, host string) (Result, error) 
 	result, ttl, err := r.raceWith(ctx, host, server.lookup6)
 	if err != nil {
 		if !r.fallback {
+			if !errors.Is(ctx.Err(), context.Canceled) {
+				// A deadline that ran out is the servers not answering too.
+				err = serversOnlyError{err}
+			}
 			return Result{}, err
 		}
 		system, sysErr := r.system(ctx, host)
@@ -416,6 +433,18 @@ func (e serverErrors) Error() string {
 }
 
 func (e serverErrors) Unwrap() []error { return e }
+
+// ErrServersOnly matches (errors.Is) a lookup that every configured server
+// failed while the system's DNS is not to be used (dns.fallback_to_system
+// off): the one case a change in the settings can fix.
+var ErrServersOnly = errors.New("the DNS servers did not answer and the system's DNS is not used")
+
+// serversOnlyError marks err as ErrServersOnly; its text stays err's.
+type serversOnlyError struct{ error }
+
+func (e serversOnlyError) Unwrap() error { return e.error }
+
+func (e serversOnlyError) Is(target error) bool { return target == ErrServersOnly }
 
 func clampTTL(ttl time.Duration) time.Duration {
 	if ttl <= 0 {

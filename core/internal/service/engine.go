@@ -108,6 +108,7 @@ func (d *Daemon) startEngine() (*proxyEngine, error) {
 	routed := proxy.NewRoutedOpener(&engineUpstream{d: d, engine: engine})
 	routed.SetRouter(d.currentRouter())
 	engine.routed = routed
+	routed.SetCleanExitDNS(cfg.DNS.CleanExitDNS)
 	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, cfg.Proxy.MaxConnections)
 	socks.Auth = proxy.SOCKSCredentials(cfg.Proxy.Username, cfg.Proxy.Password)
 	socks.Notices = d.notices
@@ -181,6 +182,11 @@ func (d *Daemon) connectEngine(ctx context.Context, e *proxyEngine) (*proxy.Cont
 		d.mu.Lock()
 		known := d.countries
 		d.mu.Unlock()
+		if len(known) == 0 && server == "" {
+			if cached, _, cacheErr := serverlist.LoadCache(d.paths.ServerList); cacheErr == nil && len(cached) > 0 {
+				known, _ = serverlist.Filter(cached, serverlist.Environment{FirefoxVersion: d.knownFirefoxVersion()})
+			}
+		}
 		if len(known) == 0 || server != "" {
 			select {
 			case countries = <-listed:
@@ -204,6 +210,34 @@ func (d *Daemon) connectEngine(ctx context.Context, e *proxyEngine) (*proxy.Cont
 	selected, fromState, err := proxy.ResolveWithStateAndCountry(server, country, countries, d.paths.Selection, d.failover.Avoided)
 	if err != nil {
 		return nil, fmt.Errorf("selecting proxy: %w", err)
+	}
+	// When the user picked a specific country (not Recommended or Fastest),
+	// quickly probe only that country's non-avoided servers in parallel so
+	// connecting from Home picks a responsive server immediately instead of
+	// stalling on a stale persisted host.
+	if chosenCountry(cfg.Proxy) {
+		locCandidates := proxy.LocationCandidates(countries, country)
+		probeList := make([]proxy.Candidate, 0, len(locCandidates))
+		if selected.Addr != "" && !d.failover.Avoided(selected.Addr) {
+			probeList = append(probeList, selected)
+		}
+		for _, c := range locCandidates {
+			if strings.EqualFold(c.Addr, selected.Addr) || d.failover.Avoided(c.Addr) {
+				continue
+			}
+			probeList = append(probeList, c)
+		}
+		if len(probeList) > 1 {
+			if winner, pingMS, ok := probeFastestCandidate(ctx, probeList, pass.RawToken); ok {
+				if !strings.EqualFold(winner.Addr, selected.Addr) {
+					logx.Info("selected fastest server in %s via quick probe from=%s to=%s ping_ms=%d",
+						selected.CountryCodeOrUnknown(), selected.Addr, winner.Addr, pingMS)
+					fromState = false
+				}
+				selected = winner
+				d.recordSingleLocationPing(winner, pingMS)
+			}
+		}
 	}
 	// The recommended location has a single server; while that is
 	// avoided, another location's stands in.
@@ -252,6 +286,34 @@ func (d *Daemon) connectEngine(ctx context.Context, e *proxyEngine) (*proxy.Cont
 	withPass := upstream
 	withPass.Auth, withPass.Pass = auth, pass
 	controller, err := proxy.NewController(withPass)
+	if err != nil && ctx.Err() == nil && chosenCountry(cfg.Proxy) && len(upstream.Location) > 1 {
+		failedAddr := strings.ToLower(selected.Addr)
+		tried := map[string]bool{failedAddr: true}
+		for _, alt := range upstream.Location {
+			if ctx.Err() != nil {
+				break
+			}
+			key := strings.ToLower(alt.Addr)
+			if tried[key] || upstream.Failover.Avoided(alt.Addr) {
+				continue
+			}
+			tried[key] = true
+			altURL, urlErr := proxy.NormalizeURL(alt.Addr)
+			if urlErr != nil {
+				continue
+			}
+			logx.Info("chosen location server failed on first connect; trying another server in %s from=%s to=%s err=%s",
+				selected.CountryCodeOrUnknown(), selected.Addr, alt.Addr, logx.Err(err))
+			withPass.Server, withPass.ProxyURL = alt, altURL
+			if alternate, altErr := proxy.NewController(withPass); altErr == nil {
+				upstream.Failover.StandInConnected(selected)
+				controller, err = alternate, nil
+				upstream.Server, upstream.ProxyURL = alt, altURL
+				selected, selectionSource = alt, "server_failover"
+				break
+			}
+		}
+	}
 	if err != nil && ctx.Err() == nil && fallback != nil && !standIn && selected.IsRecommended() {
 		if next, ok := upstream.Failover.StandInAfterTimeout(fallback(), selected, err); ok {
 			if nextURL, urlErr := proxy.NormalizeURL(next.Addr); urlErr == nil {

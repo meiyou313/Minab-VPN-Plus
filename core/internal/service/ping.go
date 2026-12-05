@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -156,7 +157,13 @@ func (d *Daemon) measureLocations(ctx context.Context, token string, codes []str
 	}
 	results := pingLocations(ctx, measure, token, progress.Update)
 	now = time.Now()
+	// None answered: the network does not let the measurement through,
+	// which says nothing of the locations; they are all tested again next time.
+	noneAnswered := !slices.ContainsFunc(results, proxy.LocationPing.OK)
 	for _, r := range results {
+		if noneAnswered {
+			break
+		}
 		code := strings.ToUpper(r.Code)
 		if !r.OK() || r.PingMS > slowPingMS {
 			if d.pingSkip == nil {
@@ -171,6 +178,7 @@ func (d *Daemon) measureLocations(ctx context.Context, token string, codes []str
 	merged := proxy.MergePings(d.pings, results)
 	d.pings, d.pingedAt = merged, now
 	d.mu.Unlock()
+	d.syncMonitorPingsFromLocations(merged)
 	if len(measure) < len(targets) {
 		// The answer covers every location asked for: the skipped ones with
 		// their last figure, so the list does not lose them.
@@ -228,4 +236,28 @@ func (d *Daemon) resolveFastestCountry(ctx context.Context, token string) string
 	}
 	logx.Info("fastest location selected country_code=%s ping_ms=%d", best.Code, best.PingMS)
 	return best.Code
+}
+
+var probeFastestCandidate = proxy.ProbeFastestCandidate
+
+// recordSingleLocationPing updates the stored ping for one location without
+// marking the full location table as freshly pinged (so Servers still auto-pings
+// the other locations on first visit).
+func (d *Daemon) recordSingleLocationPing(cand proxy.Candidate, pingMS int64) {
+	code := strings.ToUpper(strings.TrimSpace(cand.CountryCode))
+	if code == "" || pingMS <= 0 {
+		return
+	}
+	entry := proxy.LocationPing{
+		Code:        code,
+		Name:        cand.CountryName,
+		City:        cand.CityName,
+		Server:      cand.Addr,
+		Recommended: cand.IsRecommended(),
+		PingMS:      max(1, pingMS),
+	}
+	d.mu.Lock()
+	d.pings = proxy.MergePings(d.pings, []proxy.LocationPing{entry})
+	d.mu.Unlock()
+	d.syncMonitorPingsFromLocations([]proxy.LocationPing{entry})
 }

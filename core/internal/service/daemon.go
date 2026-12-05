@@ -113,6 +113,8 @@ type Daemon struct {
 	sessionKey []byte
 	// autoTesting is set while an automatic connection test runs.
 	autoTesting atomic.Bool
+	// exitProbing prevents overlapping background VerifyExit calls.
+	exitProbing atomic.Bool
 	// tokenOnly makes the API answer only the local token or a signed-in
 	// browser (RequireLocalToken).
 	tokenOnly atomic.Bool
@@ -1082,6 +1084,11 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 
 	logx.Verbose.Store(next.Logging.Verbose || d.forceVerbose)
 	d.mgr.SetPolicy(accounts.Policy{ThresholdPercent: next.Accounts.SwitchThresholdPercent})
+	if next.DNS.CleanExitDNS != prev.DNS.CleanExitDNS {
+		if engine := d.currentEngine(); engine != nil {
+			engine.routed.SetCleanExitDNS(next.DNS.CleanExitDNS)
+		}
+	}
 	change := settingsChange{
 		restartEngine:    next.Proxy != prev.Proxy || next.Network != prev.Network,
 		restartDashboard: !d.privateDashboard && next.Dashboard.Listen != prev.Dashboard.Listen,

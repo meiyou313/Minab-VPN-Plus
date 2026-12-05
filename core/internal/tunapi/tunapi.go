@@ -121,6 +121,8 @@ type Message struct {
 	UDPPorts []PortRange `json:"udp_ports,omitempty"`
 	// MTU (open) is the adapter's MTU (tun.mtu); 0 keeps the service's own.
 	MTU int `json:"mtu,omitempty"`
+	// CleanDNS (open) tells FakeDNS to refuse DoH canary domains with NXDOMAIN.
+	CleanDNS bool `json:"clean_dns,omitempty"`
 	// Code and Message (error, failed) say why.
 	Code    string `json:"code,omitempty"`
 	Message string `json:"message,omitempty"`

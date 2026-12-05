@@ -559,3 +559,40 @@ func TestLocationPingStreamsEachLocation(t *testing.T) {
 		t.Fatalf("events %v with %d locations; want start, the locations, then result", types, locations)
 	}
 }
+
+// When the user chose a country and its persisted server is dead on first
+// wake, connectEngine immediately tries another server of that same country
+// instead of failing out of Connect().
+func TestFirstWakeFailsOverWithinChosenCountry(t *testing.T) {
+	d, f := runLazyDaemon(t)
+	d.mu.Lock()
+	d.cfg.Proxy.Country = "NL"
+	d.mu.Unlock()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dead := ln.Addr().String()
+	_ = ln.Close()
+	f.deadServer.Store(&dead)
+	if err := proxy.SaveSelection(d.paths.Selection, proxy.Candidate{
+		Addr:        dead,
+		CountryCode: "NL",
+		CountryName: "Netherlands",
+		CityCode:    "ams",
+		CityName:    "Amsterdam",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d.RequestRestart()
+	waitMessage(t, d, PhaseRunning, "Proxy running")
+
+	view, _ := d.StatusView()
+	if err := lazyEcho(t, view.Proxy.Listen, "chosen country immediate failover"); err != nil {
+		t.Fatalf("first wake for chosen country must fail over within same country: %v", err)
+	}
+	view, _ = d.StatusView()
+	if view.Proxy == nil || view.Proxy.Upstream != f.upstream || !d.failover.Avoided(dead) {
+		t.Fatalf("expected immediate same-country switch to %s, got %+v", f.upstream, view.Proxy)
+	}
+}

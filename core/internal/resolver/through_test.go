@@ -117,3 +117,62 @@ func TestExchangePassesTheMessageAsItIs(t *testing.T) {
 		t.Fatal("a resolver without DNS over HTTPS exchanged a message")
 	}
 }
+
+func TestExchangeSequentialOnlyAsksNextOnFailure(t *testing.T) {
+	var hits1, hits2 atomic.Int32
+	srv1 := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits1.Add(1)
+		body, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", dohContentType)
+		_, _ = w.Write(append([]byte("s1:"), body...))
+	}))
+	defer srv1.Close()
+	srv2 := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits2.Add(1)
+		body, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", dohContentType)
+		_, _ = w.Write(append([]byte("s2:"), body...))
+	}))
+	defer srv2.Close()
+
+	var failFirst atomic.Bool
+	oldServers, oldClient := ThroughServers, throughClient
+	t.Cleanup(func() { ThroughServers, throughClient = oldServers, oldClient })
+	ThroughServers = []string{"https://first.invalid/dns-query", "https://second.invalid/dns-query"}
+	throughClient = func(dial DialFunc) *http.Client {
+		client := srv1.Client()
+		transport := client.Transport.(*http.Transport).Clone()
+		transport.DialContext = dial
+		transport.TLSClientConfig.ServerName = "example.com"
+		client.Transport = transport
+		return client
+	}
+	r := NewThrough(func(ctx context.Context, network, address string) (net.Conn, error) {
+		if address == "first.invalid:443" {
+			if failFirst.Load() {
+				return nil, io.ErrUnexpectedEOF
+			}
+			return (&net.Dialer{}).DialContext(ctx, "tcp", srv1.Listener.Addr().String())
+		}
+		return (&net.Dialer{}).DialContext(ctx, "tcp", srv2.Listener.Addr().String())
+	})
+	r.SetSequential(true)
+
+	query := []byte("dns-query")
+	ans, err := r.Exchange(context.Background(), query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(ans) != "s1:dns-query" || hits1.Load() != 1 || hits2.Load() != 0 {
+		t.Fatalf("sequential first ok: ans=%q hits1=%d hits2=%d", ans, hits1.Load(), hits2.Load())
+	}
+
+	failFirst.Store(true)
+	ans, err = r.Exchange(context.Background(), query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(ans) != "s2:dns-query" || hits2.Load() != 1 {
+		t.Fatalf("sequential fallback: ans=%q hits2=%d", ans, hits2.Load())
+	}
+}

@@ -220,7 +220,7 @@ void main() {
         await _scrollAndTap(tester, find.byType(Switch).last);
         expect(api.monitorUpdates.last.autoReconnectEnabled, isTrue);
 
-        // Scroll to the status text at the bottom to verify zero overflow.
+        // Scroll to the status text at the bottom of monitoring section to verify zero overflow.
         final l = await AppLocalizations.delegate.load(locale);
         final statusFinder = find.text(l.monitorWatching);
         await _scrollTo(tester, statusFinder);
@@ -229,6 +229,57 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'places monitoring above Locations and keeps delays and order identical',
+    (tester) async {
+      final api = _MonitorFakeApi()
+        ..active = true
+        ..monitorStatus = 'testing'
+        ..pings = {'nl': 35, 'fr': 125, 'de': -1}
+        ..monitorConfig = const MonitorConfig(
+          smartFailoverEnabled: true,
+          failoverServers: {'de', 'nl', 'fr'},
+          autoReconnectEnabled: true,
+        );
+      final core = CoreController(
+        () async => api,
+        pollInterval: const Duration(hours: 1),
+      );
+      addTearDown(core.dispose);
+      await core.refresh();
+      final settings = AppSettings();
+
+      await _pumpServersPage(tester, core, settings);
+      final l = await AppLocalizations.delegate.load(const Locale('en'));
+
+      // Smart Auto-Failover / Automatic monitoring must appear ABOVE Locations.
+      final monitorHeader = find.text(l.autoMonitorSection);
+      final locationsHeader = find.text(l.locationsSection);
+      await _scrollTo(tester, monitorHeader);
+      final monitorY = tester.getTopLeft(monitorHeader).dy;
+      await _scrollTo(tester, locationsHeader);
+      final locationsY = tester.getTopLeft(locationsHeader).dy;
+      expect(monitorY, lessThan(locationsY));
+
+      // Identical ping values and sort order across BOTH sections (NL 35ms, FR 125ms, DE No answer).
+      await _scrollTo(tester, monitorHeader, delta: -240);
+      expect(find.text(l.milliseconds(35)), findsWidgets);
+      final nlFailoverY = tester.getTopLeft(find.text('Netherlands').first).dy;
+      final frFailoverY = tester.getTopLeft(find.text('France').first).dy;
+      final deFailoverY = tester.getTopLeft(find.text('Germany').first).dy;
+      expect(nlFailoverY, lessThan(frFailoverY));
+      expect(frFailoverY, lessThan(deFailoverY));
+
+      await _scrollTo(tester, find.text('Amsterdam'));
+      final nlLocY = tester.getTopLeft(find.text('Netherlands').last).dy;
+      final frLocY = tester.getTopLeft(find.text('France').last).dy;
+      final deLocY = tester.getTopLeft(find.text('Germany').last).dy;
+      expect(nlLocY, lessThan(frLocY));
+      expect(frLocY, lessThan(deLocY));
+      expect(find.text(l.milliseconds(35)), findsWidgets);
+    },
+  );
 
   testWidgets(
     'displays live pings, monitor statuses, selection changes, and keeps running after dispose',

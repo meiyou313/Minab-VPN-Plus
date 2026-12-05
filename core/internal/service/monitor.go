@@ -129,13 +129,27 @@ func (d *Daemon) monitorNow() time.Time {
 }
 
 // MonitorStatus returns a snapshot of the background monitor's state and config.
+// Its Pings map is seeded from d.pings and overlaid with d.monitor.pings so
+// GET /api/status and GET /api/locations always report identical delays.
 func (d *Daemon) MonitorStatus() MonitorView {
 	cfg := d.config().Monitor
+	locPings, _ := d.lastPings()
 	d.monitor.mu.Lock()
 	defer d.monitor.mu.Unlock()
 	var pings map[string]int64
-	if len(d.monitor.pings) > 0 {
-		pings = make(map[string]int64, len(d.monitor.pings))
+	if len(locPings) > 0 || len(d.monitor.pings) > 0 {
+		pings = make(map[string]int64, len(locPings)+len(d.monitor.pings))
+		for _, p := range locPings {
+			c := strings.ToLower(strings.TrimSpace(p.Code))
+			if c == "" {
+				continue
+			}
+			if p.OK() {
+				pings[c] = p.PingMS
+			} else if p.Error != "" {
+				pings[c] = -1
+			}
+		}
 		maps.Copy(pings, d.monitor.pings)
 	}
 	return MonitorView{
@@ -147,6 +161,31 @@ func (d *Daemon) MonitorStatus() MonitorView {
 		CurrentFailures: d.monitor.currentFailures,
 		Pings:           pings,
 		Config:          cfg,
+	}
+}
+
+// syncMonitorPingsFromLocations propagates manual or startup location ping
+// measurements into d.monitor.pings so Smart Auto-Failover shows the exact same
+// real-delay values immediately. Must not be called with d.mu held.
+func (d *Daemon) syncMonitorPingsFromLocations(results []proxy.LocationPing) {
+	if len(results) == 0 {
+		return
+	}
+	d.monitor.mu.Lock()
+	defer d.monitor.mu.Unlock()
+	if d.monitor.pings == nil {
+		d.monitor.pings = make(map[string]int64, len(results))
+	}
+	for _, r := range results {
+		c := strings.ToLower(strings.TrimSpace(r.Code))
+		if c == "" {
+			continue
+		}
+		if r.OK() {
+			d.monitor.pings[c] = r.PingMS
+		} else if !r.Cached {
+			d.monitor.pings[c] = -1
+		}
 	}
 }
 
@@ -552,11 +591,11 @@ func (d *Daemon) recordMonitorPings(requested []string, results []proxy.Location
 		return
 	}
 	d.monitor.mu.Lock()
-	defer d.monitor.mu.Unlock()
 	if d.monitor.pings == nil {
 		d.monitor.pings = make(map[string]int64, len(requested))
 	}
 	seen := make(map[string]bool, len(results))
+	fresh := make([]proxy.LocationPing, 0, len(results))
 	for _, r := range results {
 		c := strings.ToLower(strings.TrimSpace(r.Code))
 		if c == "" {
@@ -565,16 +604,54 @@ func (d *Daemon) recordMonitorPings(requested []string, results []proxy.Location
 		seen[c] = true
 		if r.OK() && !r.Cached {
 			d.monitor.pings[c] = r.PingMS
+			fresh = append(fresh, r)
 		} else if !r.Cached {
 			d.monitor.pings[c] = -1
+			fresh = append(fresh, r)
 		}
 	}
 	for _, req := range requested {
 		c := strings.ToLower(strings.TrimSpace(req))
 		if c != "" && !seen[c] {
 			d.monitor.pings[c] = -1
+			fresh = append(fresh, proxy.LocationPing{Code: strings.ToUpper(c), Error: "timeout"})
 		}
 	}
+	d.monitor.mu.Unlock()
+
+	if len(fresh) == 0 {
+		return
+	}
+	// Merge background monitor ping results into d.pings (without holding
+	// d.monitor.mu) so GET /api/locations and GET /api/status stay identical.
+	d.mu.Lock()
+	existing := make(map[string]proxy.LocationPing, len(d.pings))
+	for _, p := range d.pings {
+		existing[strings.ToUpper(strings.TrimSpace(p.Code))] = p
+	}
+	for i := range fresh {
+		code := strings.ToUpper(strings.TrimSpace(fresh[i].Code))
+		fresh[i].Code = code
+		if fresh[i].Name == "" {
+			if prev, ok := existing[code]; ok {
+				fresh[i].Name = prev.Name
+				if fresh[i].City == "" {
+					fresh[i].City = prev.City
+				}
+				if fresh[i].Server == "" {
+					fresh[i].Server = prev.Server
+				}
+				fresh[i].Recommended = prev.Recommended
+			} else {
+				fresh[i].Name = d.countryNameLocked(code)
+			}
+		}
+	}
+	d.pings = proxy.MergePings(d.pings, fresh)
+	if !d.pingedAt.IsZero() {
+		d.pingedAt = time.Now()
+	}
+	d.mu.Unlock()
 }
 
 func (d *Daemon) runMonitorTest(ctx context.Context, engine *proxyEngine) (bool, bool) {
