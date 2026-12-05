@@ -2034,11 +2034,15 @@ void main() {
     'closing relay diagnostics cancels the test and keeps the core available',
     (tester) async {
       stillMotion(tester);
+      tester.view.physicalSize = const Size(1200, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
       var cancelled = false;
       final events = StreamController<RelayTestEvent>(
         onCancel: () => cancelled = true,
       );
-      addTearDown(events.close);
+      addTearDown(() => unawaited(events.close()));
       final api = FakeApi()..relayEvents = events.stream;
       api.config['network'] = {
         'api_relay': 'https://relay.example/',
@@ -2054,6 +2058,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Relay server'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Relay server'));
       await tester.pumpAndSettle();
       final button = find.text('Test relay health');
@@ -2582,7 +2591,7 @@ void main() {
 
   testWidgets('opens settings sections and the About tab', (tester) async {
     stillMotion(tester);
-    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.physicalSize = const Size(1200, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
